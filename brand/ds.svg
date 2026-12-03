@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">DS static build optimization</title>
+  <style>path, rect { stroke: #17191c; } @media (prefers-color-scheme: dark) { path, rect { stroke: #f5f6f7; } }</style>
+  <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="12" width="31" height="40" rx="5" />
+    <path d="M17 23h15M17 32h11M17 41h15M40 32h12M46 26l6 6-6 6" />
+  </g>
+  <circle cx="51" cy="32" r="3.5" fill="#e2a900" />
+</svg>

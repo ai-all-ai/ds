@@ -1,0 +1,156 @@
+<div align="center">
+  <img src="https://raw.githubusercontent.com/ai-all-ai/ds/main/brand/ai-all.svg" width="190" alt="AI.ALL" />
+  <p><img src="https://raw.githubusercontent.com/ai-all-ai/ds/main/brand/ds.svg" width="56" alt="" /></p>
+  <h1>DS</h1>
+  <p><strong>Static-site build and delivery optimization.</strong><br />Framework-owned rendering and bundling, with opt-in output processing.</p>
+  <p>
+    <a href="https://www.npmjs.com/package/@ai.all/ds?activeTab=versions"><img src="https://img.shields.io/npm/v/@ai.all/ds/next?label=npm%20next" alt="npm next" /></a>
+    <a href="https://img.shields.io/node/v/@ai.all/ds"><img src="https://img.shields.io/node/v/@ai.all/ds?label=Node.js" alt="Node.js version" /></a>
+    <a href="https://github.com/ai-all-ai/ds/actions/workflows/ci.yml"><img src="https://github.com/ai-all-ai/ds/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></a>
+  </p>
+</div>
+
+```bash
+npm install --save-dev @ai.all/ds@next
+npx ds init
+```
+
+**Status:** Experimental beta on the npm `next` tag. The CLI, API and config may change before 1.0.
+
+## Documentation map
+
+| If you need to                                 | Start with                                          |
+| ---------------------------------------------- | --------------------------------------------------- |
+| Configure and use the CLI                      | [Quick start](#quick-start) · [Commands](#commands) |
+| Prepare or publish a beta release              | [Release process](docs/RELEASE.md)                  |
+| Choose a generator and output flow             | [Static sites](docs/STATIC-SITES.md)                |
+| Configure critical CSS safely                  | [Critical CSS](docs/CRITICAL-CSS.md)                |
+| Understand the package design                  | [Architecture](docs/ARCHITECTURE.md)                |
+| See the package's standards and limits         | [Agent rules](ALL.md)                               |
+| Understand product ownership and compatibility | [AI.ALL ecosystem](docs/ECOSYSTEM.md)               |
+
+## AI.ALL ecosystem
+
+<!-- ecosystem:begin -->
+### Product boundaries
+
+| Product | Responsibility | Release status |
+| --- | --- | --- |
+| [AI.ALL](https://github.com/ai-all-ai/aiall) ([`@ai.all/aiall`](https://www.npmjs.com/package/@ai.all/aiall)) | AI agent instructions, pack routing, entrypoint synchronization, and ecosystem registry. | Published on npm `latest` |
+| [DS7](https://github.com/ai-all-ai/ds7) ([`@ai.all/ds7`](https://www.npmjs.com/package/@ai.all/ds7)) | Framework-independent web standards, architecture guidance, templates, and quality checks. | Published on npm `latest` |
+| [UI](https://github.com/ai-all-ai/ui) ([`@ai.all/ui`](https://www.npmjs.com/package/@ai.all/ui)) | Vue components, design tokens, a living Brandbook, developer tools, and the Media Engine. | Pre-release on npm `next` |
+| [DS](https://github.com/ai-all-ai/ds) (`@ai.all/ds`, not published) | Working beta package repository for static build orchestration, safe HTML optimization, optional document-matched CSS inlining, compression and size reporting; 0.1.0-beta.0 is prepared, npm publication pending. | Pre-release candidate; not yet published |
+
+See [ecosystem boundaries, dependencies, compatibility and verified versions](docs/ECOSYSTEM.md).
+<!-- ecosystem:end -->
+
+## Overview
+
+DS orchestrates a static build and applies carefully scoped processing to its generated output. It does not replace the framework: Nuxt, Vite, Astro or another generator remains responsible for rendering, route discovery, bundling and content hashes.
+
+- **Static generation:** run the configured framework generator and process its output directory.
+- **JavaScript and CSS:** leave bundling and minification to the framework before asset filenames are hashed.
+- **HTML minification:** opt in only after checking hydration and rendered text.
+- **Critical CSS:** opt in for explicit generated HTML paths. The beta matches selectors against document markup; it does not calculate viewport-specific above-the-fold CSS.
+- **Compression:** write gzip and Brotli sidecars for a static server or CDN configured to serve them.
+- **Analysis:** report raw, gzip and Brotli output sizes.
+
+## Requirements
+
+- Node.js 20.19 or newer.
+- A static generator that writes an output directory.
+- A static server or CDN configured to negotiate and serve `.gz` and `.br` sidecars when using pre-compression.
+
+## Quick start
+
+Install the beta from npm, then initialize the consumer project:
+
+```bash
+npm install --save-dev @ai.all/ds@next
+npx ds init
+```
+
+The starter config runs `npm run generate` into `.output/public`. DS adds `generate:optimized` only when the project already has a `generate` script.
+
+For a Nuxt 4 project, register the optional module:
+
+```ts
+export default defineNuxtConfig({
+  modules: ['@ai.all/ds/nuxt'],
+});
+```
+
+The module enables production Vite JavaScript/CSS minification and Nitro gzip/Brotli defaults only when the project has not set those options explicitly. The active framework build owns bundle generation and filenames.
+
+Run the optimized build when the script is available:
+
+```bash
+npm run generate:optimized
+```
+
+For Astro or another static generator, set `generator.command` and `generator.outputDir` in `ds.config.json`, then run `ds build`. For example:
+
+```json
+{
+  "generator": {
+    "command": ["npm", "run", "build"],
+    "outputDir": "dist"
+  }
+}
+```
+
+To process existing output instead, run the generator followed by:
+
+```bash
+npx ds optimize
+npx ds analyze
+```
+
+## Commands
+
+| Command                              | Purpose                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `ds init`                            | Create the starter config and add an optimized generation script when the project has a `generate` script. |
+| `ds build`                           | Run the configured static generator and optimize its output.                                               |
+| `ds optimize [--dir <path>]`         | Optimize an existing output directory.                                                                     |
+| `ds analyze [--dir <path>] [--json]` | Report raw, gzip and Brotli sizes.                                                                         |
+
+## Node API
+
+Other tools, such as DS7 and UI, can call DS directly instead of spawning the CLI:
+
+```js
+import { loadConfig, resolveOutputDirectory, optimizeOutput, formatReport } from '@ai.all/ds';
+
+const config = await loadConfig(process.cwd());
+const dir = await resolveOutputDirectory(process.cwd(), config.generator.outputDir);
+const result = await optimizeOutput(dir, config.optimization);
+console.log(formatReport(result.report, config.generator.outputDir));
+```
+
+The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`.
+
+Generator commands are configured as an executable and argument array; DS does not run them through a shell. Output directories must stay inside the project root.
+
+## Optimization defaults and limits
+
+- Nuxt's `nuxt generate` prerenders pages into `.output/public`; explicit dynamic routes belong in Nuxt's `nitro.prerender.routes`.
+- DS does not post-process hashed JavaScript or CSS, avoiding stale hashes, source-map issues and framework-manifest mismatches.
+- HTML minification and critical CSS are disabled by default.
+- Critical CSS requires explicit generated `.html` paths. Beasties matches CSS selectors against the document, not a browser viewport. The source stylesheet remains unchanged, so matching rules may be transferred both inline and externally.
+- Gzip and Brotli sidecars are enabled by default for compressible files. The web server or CDN must negotiate and serve them.
+
+See [static generation](docs/STATIC-SITES.md) and [critical CSS](docs/CRITICAL-CSS.md) before enabling post-processing.
+
+## Release
+
+Versioning, release steps and rules: [docs/RELEASE.md](docs/RELEASE.md). The change history is in [CHANGELOG.md](CHANGELOG.md). `0.1.0-beta.0` is the first pre-release, on the npm `next` tag; its CLI, API and config may change before a stable release.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

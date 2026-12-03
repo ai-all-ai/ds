@@ -1,0 +1,73 @@
+{
+  "name": "@ai.all/ds",
+  "version": "0.1.0-beta.0",
+  "description": "Static-site build and delivery optimization engine for AI.ALL",
+  "keywords": [
+    "ai.all",
+    "static-site",
+    "build",
+    "optimization",
+    "critical-css",
+    "brotli",
+    "gzip"
+  ],
+  "homepage": "https://github.com/ai-all-ai/ds#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ai-all-ai/ds.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ai-all-ai/ds/issues"
+  },
+  "license": "MIT",
+  "author": "Igor Orlov",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./nuxt": "./nuxt/module.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "ds": "bin/ds.js"
+  },
+  "files": [
+    "bin/",
+    "brand/",
+    "docs/",
+    "nuxt/",
+    "src/",
+    "ALL.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md",
+    "ds.config.schema.json"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "dependencies": {
+    "beasties": "^0.5.7",
+    "cross-spawn": "^7.0.6",
+    "html-minifier-terser": "^7.2.0"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "nuxt": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "next"
+  },
+  "scripts": {
+    "test": "node --test",
+    "format": "npx --yes prettier@3.10.1 --write \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
+    "format:check": "npx --yes prettier@3.10.1 --check \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
+    "prepublishOnly": "npm run format:check && npm test",
+    "verify": "npm run format:check && npm test && npm pack --dry-run"
+  }
+}
