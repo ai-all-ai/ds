@@ -23,6 +23,9 @@ npx ds init
 | If you need to                                 | Start with                                          |
 | ---------------------------------------------- | --------------------------------------------------- |
 | Configure and use the CLI                      | [Quick start](#quick-start) · [Commands](#commands) |
+| Look up every config key and error             | [Configuration](docs/CONFIG.md)                     |
+| Use DS from DS7, UI or a Nuxt site             | [Integration and Node API](docs/INTEGRATION.md)     |
+| Serve the `.br` and `.gz` files                | [Delivery](docs/DELIVERY.md)                        |
 | Prepare or publish a beta release              | [Release process](docs/RELEASE.md)                  |
 | Choose a generator and output flow             | [Static sites](docs/STATIC-SITES.md)                |
 | Configure critical CSS safely                  | [Critical CSS](docs/CRITICAL-CSS.md)                |
@@ -35,12 +38,12 @@ npx ds init
 <!-- ecosystem:begin -->
 ### Product boundaries
 
-| Product | Responsibility | Release status |
-| --- | --- | --- |
-| [AI.ALL](https://github.com/ai-all-ai/aiall) ([`@ai.all/aiall`](https://www.npmjs.com/package/@ai.all/aiall)) | AI agent instructions, pack routing, entrypoint synchronization, and ecosystem registry. | Published on npm `latest` |
-| [DS7](https://github.com/ai-all-ai/ds7) ([`@ai.all/ds7`](https://www.npmjs.com/package/@ai.all/ds7)) | Framework-independent web standards, architecture guidance, templates, and quality checks. | Published on npm `latest` |
-| [UI](https://github.com/ai-all-ai/ui) ([`@ai.all/ui`](https://www.npmjs.com/package/@ai.all/ui)) | Vue components, design tokens, a living Brandbook, developer tools, and the Media Engine. | Pre-release on npm `next` |
-| [DS](https://github.com/ai-all-ai/ds) (`@ai.all/ds`, not published) | Working beta package repository for static build orchestration, safe HTML optimization, optional document-matched CSS inlining, compression and size reporting; 0.1.0-beta.0 is prepared, npm publication pending. | Pre-release candidate; not yet published |
+| Product | npm `latest` | npm `next` | GitHub release | Responsibility |
+| --- | --- | --- | --- | --- |
+| [AI.ALL](https://github.com/ai-all-ai/aiall) ([`@ai.all/aiall`](https://www.npmjs.com/package/@ai.all/aiall)) | [![npm latest](https://img.shields.io/npm/v/@ai.all/aiall?label=latest)](https://www.npmjs.com/package/@ai.all/aiall) | [![npm next](https://img.shields.io/npm/v/@ai.all/aiall/next?label=next)](https://www.npmjs.com/package/@ai.all/aiall?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/aiall?include_prereleases&label=release)](https://github.com/ai-all-ai/aiall/releases) | AI agent instructions, pack routing, entrypoint synchronization, and ecosystem registry. |
+| [DS7](https://github.com/ai-all-ai/ds7) ([`@ai.all/ds7`](https://www.npmjs.com/package/@ai.all/ds7)) | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds7?label=latest)](https://www.npmjs.com/package/@ai.all/ds7) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds7/next?label=next)](https://www.npmjs.com/package/@ai.all/ds7?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds7?include_prereleases&label=release)](https://github.com/ai-all-ai/ds7/releases) | Framework-independent web standards, architecture guidance, templates, and quality checks. |
+| [UI](https://github.com/ai-all-ai/ui) ([`@ai.all/ui`](https://www.npmjs.com/package/@ai.all/ui)) | [![npm latest](https://img.shields.io/npm/v/@ai.all/ui?label=latest)](https://www.npmjs.com/package/@ai.all/ui) | [![npm next](https://img.shields.io/npm/v/@ai.all/ui/next?label=next)](https://www.npmjs.com/package/@ai.all/ui?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ui?include_prereleases&label=release)](https://github.com/ai-all-ai/ui/releases) | Vue components, design tokens, a living Brandbook, developer tools, and the Media Engine. |
+| [DS](https://github.com/ai-all-ai/ds) ([`@ai.all/ds`](https://www.npmjs.com/package/@ai.all/ds)) | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds?label=latest)](https://www.npmjs.com/package/@ai.all/ds) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds/next?label=next)](https://www.npmjs.com/package/@ai.all/ds?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds?include_prereleases&label=release)](https://github.com/ai-all-ai/ds/releases) | Static build orchestration, safe HTML optimization, optional document-matched CSS inlining, compression and size reporting, as a CLI, a Node API and a Nuxt module. |
 
 See [ecosystem boundaries, dependencies, compatibility and verified versions](docs/ECOSYSTEM.md).
 <!-- ecosystem:end -->
@@ -60,7 +63,33 @@ DS orchestrates a static build and applies carefully scoped processing to its ge
 
 - Node.js 20.19 or newer.
 - A static generator that writes an output directory.
-- A static server or CDN configured to negotiate and serve `.gz` and `.br` sidecars when using pre-compression.
+- A static server or CDN configured to negotiate and serve `.gz` and `.br` sidecars when using pre-compression ([Delivery](docs/DELIVERY.md)).
+
+## Install
+
+<!-- install:begin -->
+Requires Node.js 20.19 or newer. Run the commands in the root folder of your project.
+
+**macOS** (Terminal):
+
+```bash
+brew install node                       # once, only if Node.js is missing
+npm install --save-dev @ai.all/ds@next
+npx ds init
+```
+
+**Windows** (PowerShell):
+
+```powershell
+winget install OpenJS.NodeJS.LTS        # once, only if Node.js is missing; then open a new window
+npm install --save-dev @ai.all/ds@next
+npx ds init
+```
+
+If PowerShell says that running scripts is disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or type `npm.cmd` and `npx.cmd` instead of `npm` and `npx`.
+
+On macOS the `ds` command is also available outside a project through Homebrew: `brew install ai-all-ai/tap/ds`.
+<!-- install:end -->
 
 ## Quick start
 
@@ -81,7 +110,7 @@ export default defineNuxtConfig({
 });
 ```
 
-The module enables production Vite JavaScript/CSS minification and Nitro gzip/Brotli defaults only when the project has not set those options explicitly. The active framework build owns bundle generation and filenames.
+The module enables production Vite JavaScript/CSS minification and Nitro gzip/Brotli defaults only when the project has not set those options explicitly. The active framework build owns bundle generation and filenames. Options (`ds: { minify, compression }`) and how to switch them off: [Integration](docs/INTEGRATION.md#nuxt-module-options).
 
 Run the optimized build when the script is available:
 
@@ -129,7 +158,7 @@ const result = await optimizeOutput(dir, config.optimization);
 console.log(formatReport(result.report, config.generator.outputDir));
 ```
 
-The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`.
+The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`. Signatures and return values: [Node API](docs/INTEGRATION.md#node-api).
 
 Generator commands are configured as an executable and argument array; DS does not run them through a shell. Output directories must stay inside the project root.
 

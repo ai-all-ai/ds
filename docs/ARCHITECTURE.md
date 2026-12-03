@@ -29,6 +29,8 @@ The optimizer does not rewrite hashed JavaScript or CSS. Compression sidecars ar
 
 ## Configuration and paths
 
+Every key and its default: [CONFIG.md](CONFIG.md). Consumers and the Node API: [INTEGRATION.md](INTEGRATION.md).
+
 `ds.config.json` belongs to the project root. Output paths must resolve to a directory inside that root; the project root itself and paths that escape it are rejected. The generator is an executable plus arguments, never a shell command string.
 
 ## Beta boundary
