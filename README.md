@@ -23,6 +23,9 @@ npx ds init
 | If you need to                                 | Start with                                          |
 | ---------------------------------------------- | --------------------------------------------------- |
 | Configure and use the CLI                      | [Quick start](#quick-start) · [Commands](#commands) |
+| Look up every config key and error             | [Configuration](docs/CONFIG.md)                     |
+| Use DS from DS7, UI or a Nuxt site             | [Integration and Node API](docs/INTEGRATION.md)     |
+| Serve the `.br` and `.gz` files                | [Delivery](docs/DELIVERY.md)                        |
 | Prepare or publish a beta release              | [Release process](docs/RELEASE.md)                  |
 | Choose a generator and output flow             | [Static sites](docs/STATIC-SITES.md)                |
 | Configure critical CSS safely                  | [Critical CSS](docs/CRITICAL-CSS.md)                |
@@ -40,7 +43,7 @@ npx ds init
 | [AI.ALL](https://github.com/ai-all-ai/aiall) ([`@ai.all/aiall`](https://www.npmjs.com/package/@ai.all/aiall)) | AI agent instructions, pack routing, entrypoint synchronization, and ecosystem registry. | Published on npm `latest` |
 | [DS7](https://github.com/ai-all-ai/ds7) ([`@ai.all/ds7`](https://www.npmjs.com/package/@ai.all/ds7)) | Framework-independent web standards, architecture guidance, templates, and quality checks. | Published on npm `latest` |
 | [UI](https://github.com/ai-all-ai/ui) ([`@ai.all/ui`](https://www.npmjs.com/package/@ai.all/ui)) | Vue components, design tokens, a living Brandbook, developer tools, and the Media Engine. | Pre-release on npm `next` |
-| [DS](https://github.com/ai-all-ai/ds) (`@ai.all/ds`, not published) | Working beta package repository for static build orchestration, safe HTML optimization, optional document-matched CSS inlining, compression and size reporting; 0.1.0-beta.0 is prepared, npm publication pending. | Pre-release candidate; not yet published |
+| [DS](https://github.com/ai-all-ai/ds) ([`@ai.all/ds`](https://www.npmjs.com/package/@ai.all/ds)) | Static build orchestration, safe HTML optimization, optional document-matched CSS inlining, compression and size reporting, as a CLI, a Node API and a Nuxt module. | Pre-release on npm `next` (0.1.0-beta.0) |
 
 See [ecosystem boundaries, dependencies, compatibility and verified versions](docs/ECOSYSTEM.md).
 <!-- ecosystem:end -->
@@ -60,7 +63,7 @@ DS orchestrates a static build and applies carefully scoped processing to its ge
 
 - Node.js 20.19 or newer.
 - A static generator that writes an output directory.
-- A static server or CDN configured to negotiate and serve `.gz` and `.br` sidecars when using pre-compression.
+- A static server or CDN configured to negotiate and serve `.gz` and `.br` sidecars when using pre-compression ([Delivery](docs/DELIVERY.md)).
 
 ## Quick start
 
@@ -81,7 +84,7 @@ export default defineNuxtConfig({
 });
 ```
 
-The module enables production Vite JavaScript/CSS minification and Nitro gzip/Brotli defaults only when the project has not set those options explicitly. The active framework build owns bundle generation and filenames.
+The module enables production Vite JavaScript/CSS minification and Nitro gzip/Brotli defaults only when the project has not set those options explicitly. The active framework build owns bundle generation and filenames. Options (`ds: { minify, compression }`) and how to switch them off: [Integration](docs/INTEGRATION.md#nuxt-module-options).
 
 Run the optimized build when the script is available:
 
@@ -129,7 +132,7 @@ const result = await optimizeOutput(dir, config.optimization);
 console.log(formatReport(result.report, config.generator.outputDir));
 ```
 
-The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`.
+The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`. Signatures and return values: [Node API](docs/INTEGRATION.md#node-api).
 
 Generator commands are configured as an executable and argument array; DS does not run them through a shell. Output directories must stay inside the project root.
 

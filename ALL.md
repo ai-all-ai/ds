@@ -27,3 +27,6 @@
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): package modules and data flow.
 - [docs/STATIC-SITES.md](docs/STATIC-SITES.md): static generation and post-processing.
 - [docs/CRITICAL-CSS.md](docs/CRITICAL-CSS.md): supported CSS inlining modes and limits.
+- [docs/CONFIG.md](docs/CONFIG.md): every config key, defaults and errors.
+- [docs/INTEGRATION.md](docs/INTEGRATION.md): DS7, UI, Nuxt module options and the Node API.
+- [docs/DELIVERY.md](docs/DELIVERY.md): serving pre-compressed files.
