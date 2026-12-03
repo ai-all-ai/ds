@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DS build configuration",
+  "type": "object",
+  "required": ["schemaVersion", "generator", "optimization"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "generator": {
+      "type": "object",
+      "required": ["command", "outputDir"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "outputDir": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "optimization": {
+      "type": "object",
+      "required": ["html", "criticalCss", "compression"],
+      "properties": {
+        "html": {
+          "type": "object",
+          "required": ["minify"],
+          "properties": {
+            "minify": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "criticalCss": {
+          "type": "object",
+          "required": ["enabled", "routes", "allowRules", "preload"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowRules": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "preload": {
+              "oneOf": [{ "const": "body" }, { "const": false }]
+            }
+          },
+          "additionalProperties": false
+        },
+        "compression": {
+          "type": "object",
+          "required": ["gzip", "brotli"],
+          "properties": {
+            "gzip": {
+              "type": "boolean"
+            },
+            "brotli": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

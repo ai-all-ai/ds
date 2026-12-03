@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">DS7 standards and quality gates</title>
+  <style>path, rect { stroke: #17191c; } @media (prefers-color-scheme: dark) { path, rect { stroke: #f5f6f7; } }</style>
+  <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="10" y="10" width="44" height="44" rx="8" />
+    <path d="M20 23h12M20 32h8M20 41h12M39 22l3 3 6-7M35 41l4 4 9-10" />
+  </g>
+  <circle cx="49" cy="22" r="3" fill="#e2a900" />
+  <circle cx="49" cy="40" r="3" fill="#e2a900" />
+</svg>
