@@ -8,7 +8,7 @@ DS is an experimental package. Pre-releases use the npm `next` dist-tag; they mu
 
 ## How a release runs
 
-Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, the same flow as DS7 and UI: it creates the GitHub Release from the matching `CHANGELOG.md` section, runs `npm run verify`, and publishes with provenance through npm trusted publishing (environment `npm`). A tag with a pre-release suffix (`-beta.N`) is marked as a GitHub pre-release and published to npm `next`; a final tag goes to `latest` and then asks `ai-all-ai/homebrew-tap` to update the `ds` formula. **Pushing a tag publishes the package**, so push it only when the release is approved.
+Pushing a `vX.Y.Z` tag runs `.github/workflows/publish.yml`, the workflow shared by all AI.ALL packages: it checks the tag against `package.json` and `CHANGELOG.md`, runs `npm run verify`, publishes to npm with provenance through trusted publishing (environment `npm`; final versions go to `latest`, `-beta.N` pre-releases to `next`), then creates the GitHub Release from the matching `CHANGELOG.md` section and, for final versions, asks `ai-all-ai/homebrew-tap` to update the formula. **Pushing a tag publishes the package**, so push it only when the release is approved.
 
 ## Before publishing a pre-release
 
