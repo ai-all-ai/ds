@@ -1,0 +1,171 @@
+name: Release
+
+# One release workflow for every AI.ALL package (AI.ALL, DS7, UI, DS). The canonical copy lives in
+# ai-all-ai/aiall and `npm run ecosystem:sync` writes it into each product repository; edit it there.
+#
+# Pushing a version tag (vX.Y.Z, or vX.Y.Z-beta.N for a pre-release) runs, in order:
+# 1. npm: checks that the tag matches package.json and that CHANGELOG.md has a section for it, installs the
+#    dependencies, runs `npm run verify`, and publishes with provenance through npm trusted publishing.
+#    Final versions go to the npm `latest` dist-tag, pre-releases to `next`. A version already on npm is skipped, and a
+#    re-run that hits a transparency-log 409 succeeds when the version is already on npm.
+#    Set up once per package on npmjs.com: package settings, Trusted publisher, this repository, workflow
+#    publish.yml, environment npm. The `npm` environment can require an approval, so nothing ships without a click.
+# 2. release: creates or updates the GitHub Release with the CHANGELOG.md section as notes; pre-release tags are
+#    marked as pre-releases.
+# 3. homebrew: final versions only, asks ai-all-ai/homebrew-tap to update the formula named after this repository.
+#    Needs the secret TAP_DISPATCH_TOKEN (fine-grained, contents: write on the tap); without it the step is skipped
+#    and the tap picks the version up on its own schedule.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Check the tag, package.json and CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "not a version tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          package_version="$(node -p "require('./package.json').version")"
+          if [[ "$version" != "$package_version" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match package.json $package_version" >&2
+            exit 1
+          fi
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "no CHANGELOG.md section for $version" >&2
+            exit 1
+          fi
+
+      - name: Skip a version already on npm
+        id: published
+        run: |
+          package="$(node -p "require('./package.json').name")"
+          if npm view "$package@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+            echo "$package@${GITHUB_REF_NAME#v} is already on npm: nothing to publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Install Playwright Chromium when the package uses Playwright
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          if node -e "const p = require('./package.json'); const d = { ...p.dependencies, ...p.devDependencies }; process.exit(d.playwright || d['@playwright/test'] ? 0 : 1)"; then
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Verify
+        if: steps.published.outputs.skip != 'true'
+        run: npm run verify
+
+      - name: Publish with provenance
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          package="$(node -p "require('./package.json').name")"
+          version="${GITHUB_REF_NAME#v}"
+          dist_tag=latest
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then dist_tag=next; fi
+          log="$RUNNER_TEMP/npm-publish.log"
+          if npm publish --provenance --access public --tag "$dist_tag" 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          # A re-run after a publish that already reached the registry is answered with a 409 "equivalent
+          # entry already exists in the transparency log". Accept that when the version is on npm now.
+          for attempt in 1 2 3 4 5; do
+            if npm view "$package@$version" version >/dev/null 2>&1; then
+              echo "$package@$version is on npm (the publish was already done): treating the 409 as success"
+              exit 0
+            fi
+            sleep 10
+          done
+          if grep -q "transparency log" "$log"; then
+            echo "npm rejected the publish with a transparency-log 409 and $package@$version is not on npm yet." >&2
+            echo "Wait a few minutes and re-run the failed jobs; do not publish by hand." >&2
+          fi
+          exit 1
+
+  release:
+    needs: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${TAG#v}"
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { on=1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || { echo "no CHANGELOG.md section for $version" >&2; exit 1; }
+
+      - name: Create or update the release
+        run: |
+          case "${GITHUB_REPOSITORY#*/}" in
+            aiall) product="AI.ALL" ;;
+            ds7) product="DS7" ;;
+            ui) product="UI" ;;
+            ds) product="DS" ;;
+            *) product="${GITHUB_REPOSITORY#*/}" ;;
+          esac
+          title="$product $TAG"
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
+          else
+            gh release create "$TAG" --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${prerelease[@]}"
+          fi
+
+  homebrew:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the tap to update the formula
+        env:
+          TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "TAP_DISPATCH_TOKEN is not set: the tap picks the version up on its own schedule"; exit 0; fi
+          formula="${GITHUB_REPOSITORY#*/}"
+          curl -fsS -X POST https://api.github.com/repos/ai-all-ai/homebrew-tap/dispatches \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            -d "{\"event_type\":\"formula-update\",\"client_payload\":{\"formula\":\"$formula\",\"version\":\"${GITHUB_REF_NAME#v}\"}}"
