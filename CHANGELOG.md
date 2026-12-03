@@ -4,6 +4,8 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-03
+
 ### Added
 - `docs/CONFIG.md`: every config key with type and default, what HTML minification changes, common errors.
 - `docs/INTEGRATION.md`: use from DS7, UI and Nuxt sites, Nuxt module options, Node API signatures and return values.
