@@ -4,6 +4,14 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+- `docs/CONFIG.md`: every config key with type and default, what HTML minification changes, common errors.
+- `docs/INTEGRATION.md`: use from DS7, UI and Nuxt sites, Nuxt module options, Node API signatures and return values.
+- `docs/DELIVERY.md`: serving the `.br` and `.gz` sidecars with nginx, Caddy and CDNs.
+
+### Changed
+- Docs list 0.1.0-beta.0 as published on npm `next`.
+
 ## [0.1.0-beta.0] - 2026-12-03
 
 ### Added
