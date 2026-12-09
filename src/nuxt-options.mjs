@@ -25,3 +25,14 @@ export function applyProductionDefaults(nuxt, options) {
     compression.brotli ??= options.compression.brotli;
   }
 }
+
+// Defaults < `ds` key in nuxt.config < inline module options; `compression: false` turns compression off.
+export function resolveModuleOptions(configOptions = {}, inlineOptions = {}) {
+  const merged = { minify: true, ...configOptions, ...inlineOptions };
+  const compression = merged.compression ?? {};
+  merged.compression =
+    compression === false
+      ? false
+      : { gzip: true, brotli: true, ...compression };
+  return merged;
+}

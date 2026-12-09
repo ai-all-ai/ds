@@ -4,3 +4,5 @@ dist/
 coverage/
 npm-debug.log*
 .idea/
+fixtures/**/dist/
+fixtures/**/.astro/

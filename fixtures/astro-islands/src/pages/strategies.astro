@@ -1,0 +1,13 @@
+---
+import Counter from '../components/Counter.vue';
+---
+<html lang="en"><head><link rel="icon" href="/favicon.svg" type="image/svg+xml" /><title>Hydration strategies</title></head><body>
+<h1>Explicit hydration strategies</h1>
+<p>Core content and navigation work without JavaScript.</p><a href="/">Home</a>
+<section id="load"><h2>Load</h2><Counter client:load /></section>
+<section id="idle"><h2>Idle</h2><Counter client:idle /></section>
+<section id="media"><h2>Media</h2><Counter client:media="(min-width: 1000px)" /></section>
+<section id="only"><h2>Client only</h2><Counter client:only="vue"><p slot="fallback">Interactive counter loads with JavaScript.</p></Counter></section>
+<div style="height: 200vh" aria-hidden="true"></div>
+<section id="visible"><h2>Visible</h2><Counter client:visible /></section>
+</body></html>

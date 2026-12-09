@@ -5,8 +5,8 @@
 ## Product boundary
 
 - Frameworks own rendering, route discovery, bundling, content hashing and framework-specific minification.
-- DS can run a configured static generator, optimize its generated HTML, optionally inline document-matched CSS, write gzip/Brotli sidecars and report output sizes.
-- Never rewrite hashed JavaScript or CSS after the bundler emits it.
+- DS can run the Astro, Nuxt or Vue SSG adapter, or a configured static generator; optimize its generated HTML; minify standalone CSS and JS files; optionally inline document-matched CSS; write gzip/Brotli sidecars; and report output sizes.
+- Standalone `.css` and `.js` files may be minified (`optimization.assets.minifyCss` and `minifyJs`, off by default). Never change file names, skip files that reference a source map, keep JavaScript identifiers intact, and leave the option off when hashes or integrity attributes are checked.
 - Critical CSS is opt-in and must target explicit generated HTML paths. Preserve the source stylesheet and test the rendered result.
 - Beasties matches selectors against the generated document; it does not measure a browser viewport. Do not describe this mode as viewport-accurate above-the-fold extraction.
 - The package is a beta. Do not claim a stable API or publish without maintainer approval.
@@ -30,3 +30,11 @@
 - [docs/CONFIG.md](docs/CONFIG.md): every config key, defaults and errors.
 - [docs/INTEGRATION.md](docs/INTEGRATION.md): DS7, UI, Nuxt module options and the Node API.
 - [docs/DELIVERY.md](docs/DELIVERY.md): serving pre-compressed files.
+
+## CLI diagnostics
+
+Use ds doctor [--json] to inspect the local runtime and framework availability. Use ds init --dry-run and ds build --dry-run to preview supported actions without modifying project files or running its generator.
+
+## Astro adapter
+
+Prioritize Astro static generation and explicit Vue islands. Keep content server-rendered by default. Hydration is chosen by project client directives. Read docs/ASTRO.md before changing the adapter or claiming island compatibility.
