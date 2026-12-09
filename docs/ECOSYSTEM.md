@@ -2,7 +2,7 @@
 
 <!-- Generated from src/ecosystem.json by scripts/sync-ecosystem.mjs. -->
 
-**Registry snapshot checked:** 2026-12-03<br>
+**Registry snapshot checked:** 2026-12-09<br>
 **Canonical registry:** [AI.ALL ecosystem guide](https://github.com/ai-all-ai/aiall/blob/main/docs/ECOSYSTEM.md)
 
 This generated summary describes current package boundaries. The AI.ALL guide is the single source for the full dependency matrix, version sources and coordinated release order.
@@ -23,15 +23,15 @@ Release versions come from the checked-out manifests; npm and GitHub columns are
 | Product | Release version | npm `latest` | npm `next` | Latest GitHub release | Tested version |
 | --- | --- | --- | --- | --- | --- |
 | AI.ALL | 1.4.0 | [![npm latest](https://img.shields.io/npm/v/@ai.all/aiall?label=latest)](https://www.npmjs.com/package/@ai.all/aiall) | [![npm next](https://img.shields.io/npm/v/@ai.all/aiall/next?label=next)](https://www.npmjs.com/package/@ai.all/aiall?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/aiall?include_prereleases&label=release)](https://github.com/ai-all-ai/aiall/releases) | 1.4.0 |
-| DS7 | 2.14.0 | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds7?label=latest)](https://www.npmjs.com/package/@ai.all/ds7) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds7/next?label=next)](https://www.npmjs.com/package/@ai.all/ds7?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds7?include_prereleases&label=release)](https://github.com/ai-all-ai/ds7/releases) | 2.14.0 |
+| DS7 | 2.15.0 | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds7?label=latest)](https://www.npmjs.com/package/@ai.all/ds7) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds7/next?label=next)](https://www.npmjs.com/package/@ai.all/ds7?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds7?include_prereleases&label=release)](https://github.com/ai-all-ai/ds7/releases) | 2.15.0 |
 | UI | 1.1.1 | [![npm latest](https://img.shields.io/npm/v/@ai.all/ui?label=latest)](https://www.npmjs.com/package/@ai.all/ui) | [![npm next](https://img.shields.io/npm/v/@ai.all/ui/next?label=next)](https://www.npmjs.com/package/@ai.all/ui?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ui?include_prereleases&label=release)](https://github.com/ai-all-ai/ui/releases) | 1.1.1 |
-| DS | 0.2.0-beta.0 | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds?label=latest)](https://www.npmjs.com/package/@ai.all/ds) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds/next?label=next)](https://www.npmjs.com/package/@ai.all/ds?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds?include_prereleases&label=release)](https://github.com/ai-all-ai/ds/releases) | 0.2.0-beta.0 |
+| DS | 1.0.0 | [![npm latest](https://img.shields.io/npm/v/@ai.all/ds?label=latest)](https://www.npmjs.com/package/@ai.all/ds) | [![npm next](https://img.shields.io/npm/v/@ai.all/ds/next?label=next)](https://www.npmjs.com/package/@ai.all/ds?activeTab=versions) | [![GitHub release](https://img.shields.io/github/v/release/ai-all-ai/ds?include_prereleases&label=release)](https://github.com/ai-all-ai/ds/releases) | 1.0.0 |
 
 ## DS ownership
 
 - Owns static-output post-processing and build-size analysis; framework-specific generators remain responsible for rendering and bundling.
-- Its working beta package wraps existing generator commands, optionally optimizes prerendered HTML and document-used CSS, and writes compression sidecars.
-- The beta is published on npm `next` (`npm i -D @ai.all/ds@next`); its API remains experimental.
+- Wraps existing generator commands, optionally optimizes prerendered HTML and document-used CSS, and writes compression sidecars.
+- Published on npm (`npm i -D @ai.all/ds`).
 
 ## Dependencies
 
@@ -43,6 +43,6 @@ Release versions come from the checked-out manifests; npm and GitHub columns are
 - DS7 depends on UI because its current initializer creates a Nuxt application that consumes UI components, styles, and the Brandbook. Removing that dependency requires an explicit UI-free initializer profile and an integration migration.
 - UI can be used without AI.ALL or DS7. Its AI.ALL pack is optional.
 - DS7 currently provides responsive image generation as well as media validation. Moving generation to UI is a target, not a completed migration; keep the DS7 command until UI feature parity and consumer migration are verified.
-- DS is a tested beta on npm `next`. DS7 and UI can consume it through its Node API or Nuxt module; its API remains experimental.
+- DS is published on npm (`@ai.all/ds`). DS7 and UI can consume it through its CLI, Node API or Nuxt module.
 
 Refresh this summary from the canonical AI.ALL repository with `npm run ecosystem:sync -- --require-all`.

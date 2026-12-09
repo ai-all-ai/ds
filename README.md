@@ -4,7 +4,7 @@
   <h1>DS</h1>
   <p><strong>Static-site build and delivery optimization.</strong><br />Framework-owned rendering and bundling, with opt-in output processing.</p>
   <p>
-    <a href="https://www.npmjs.com/package/@ai.all/ds?activeTab=versions"><img src="https://img.shields.io/npm/v/@ai.all/ds/next?label=npm%20next" alt="npm next" /></a>
+    <a href="https://www.npmjs.com/package/@ai.all/ds"><img src="https://img.shields.io/npm/v/@ai.all/ds?label=npm" alt="npm" /></a>
     <a href="https://img.shields.io/node/v/@ai.all/ds"><img src="https://img.shields.io/node/v/@ai.all/ds?label=Node.js" alt="Node.js version" /></a>
     <a href="https://github.com/ai-all-ai/ds/actions/workflows/ci.yml"><img src="https://github.com/ai-all-ai/ds/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></a>
@@ -12,11 +12,11 @@
 </div>
 
 ```bash
-npm install --save-dev @ai.all/ds@next
+npm install --save-dev @ai.all/ds
 npx ds init
 ```
 
-**Status:** Experimental beta on the npm `next` tag. The CLI, API and config may change before 1.0.
+**Status:** Stable 1.0 release on npm (`@ai.all/ds`).
 
 ## Documentation map
 
@@ -28,7 +28,7 @@ npx ds init
 | Use DS from DS7, UI or a Nuxt site             | [Integration and Node API](docs/INTEGRATION.md)     |
 | Build an Astro site with Vue islands           | [Astro setup](docs/ASTRO.md)                        |
 | Serve the `.br` and `.gz` files                | [Delivery](docs/DELIVERY.md)                        |
-| Prepare or publish a beta release              | [Release process](docs/RELEASE.md)                  |
+| Prepare or publish a release                   | [Release process](docs/RELEASE.md)                  |
 | Choose a generator and output flow             | [Static sites](docs/STATIC-SITES.md)                |
 | Configure critical CSS safely                  | [Critical CSS](docs/CRITICAL-CSS.md)                |
 | Understand the package design                  | [Architecture](docs/ARCHITECTURE.md)                |
@@ -79,16 +79,16 @@ Requires Node.js 20.19 or newer. Run the commands in the root folder of your pro
 **macOS** (Terminal):
 
 ```bash
-brew install node                       # once, only if Node.js is missing
-npm install --save-dev @ai.all/ds@next
+brew install node                  # once, only if Node.js is missing
+npm install --save-dev @ai.all/ds
 npx ds init
 ```
 
 **Windows** (PowerShell):
 
 ```powershell
-winget install OpenJS.NodeJS.LTS        # once, only if Node.js is missing; then open a new window
-npm install --save-dev @ai.all/ds@next
+winget install OpenJS.NodeJS.LTS   # once, only if Node.js is missing; then open a new window
+npm install --save-dev @ai.all/ds
 npx ds init
 ```
 
@@ -99,10 +99,10 @@ On macOS the `ds` command is also available outside a project through Homebrew: 
 
 ## Quick start
 
-Install the beta from npm, then initialize the consumer project:
+Install from npm, then initialize the consumer project:
 
 ```bash
-npm install --save-dev @ai.all/ds@next
+npm install --save-dev @ai.all/ds
 npx ds init
 ```
 

@@ -4,6 +4,14 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
+### Added
+
+- First stable release of `@ai.all/ds` on npm `latest`, promoting the 0.2.0 beta feature set to a stable CLI, Node API and Nuxt 4 module contract.
+- Full support for `nuxt-ssg`, `astro-ssg`, `vue-ssg` (with optional link crawl), `static-html`, `vue-spa`, `nuxt-build` and `custom` modes.
+- Safe HTML optimization, opt-in route-scoped critical CSS (`beasties`), standalone CSS/JS asset minification (`esbuild`) and optional ES module name shortening, class mangling (`safe`, `advanced`, `aggressive`, `audit`), gzip/Brotli compression sidecars, content-addressed cache, gzip budgets, `ds-manifest.json` integrity verification, hosting deploy files, local `ds preview` server, `ds doctor` and `ds clean`.
+
 ## [0.2.0-beta.0] - 2026-12-09
 
 ### Added
