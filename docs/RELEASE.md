@@ -4,7 +4,7 @@ DS is an experimental package. Pre-releases use the npm `next` dist-tag; they mu
 
 ## Current release
 
-`@ai.all/ds@0.1.0-beta.0` is the first pre-release.
+The version is set in `package.json`, and each release is described in `CHANGELOG.md`.
 
 ## How a release runs
 

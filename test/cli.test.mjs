@@ -108,3 +108,162 @@ test('analyze supports JSON output and rejects unknown commands', async (t) => {
   assert.equal(JSON.parse(report.stdout).groups.html.files, 1);
   assert.notEqual(run(cwd, ['unknown']).status, 0);
 });
+
+test('init dry-run reports planned writes without creating files', async (t) => {
+  const cwd = await temporaryProject(t);
+  const result = run(cwd, ['init', '--dry-run']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /create-if-absent/);
+  await assert.rejects(readFile(path.join(cwd, 'ds.config.json')));
+});
+
+test('build dry-run does not execute the configured generator', async (t) => {
+  const cwd = await temporaryProject(t);
+  await writeFile(
+    path.join(cwd, 'ds.config.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      generator: {
+        command: [process.execPath, '-e', "throw Error('must not run')"],
+        outputDir: 'dist',
+      },
+      optimization: {
+        html: { minify: false },
+        criticalCss: {
+          enabled: false,
+          routes: [],
+          allowRules: [],
+          preload: 'body',
+        },
+        compression: { gzip: false, brotli: false },
+      },
+    }),
+  );
+  const result = run(cwd, ['build', '--dry-run']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /dist/);
+});
+
+test('doctor reports local runtime as JSON without exposing the project path', async (t) => {
+  const cwd = await temporaryProject(t);
+  await writeFile(path.join(cwd, 'package-lock.json'), '{}');
+  const result = run(root, ['doctor', '--json', '--cwd', cwd]);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.packageManager, 'npm');
+  assert.equal(report.project, path.basename(cwd));
+  assert.equal(Object.values(report).includes(cwd), false);
+});
+
+test('init supports an explicit project working directory', async (t) => {
+  const cwd = await temporaryProject(t);
+  const result = run(root, ['init', '--cwd', cwd]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(
+    await readFile(path.join(cwd, 'ds.config.json'), 'utf8'),
+    /schemaVersion/,
+  );
+});
+
+test('Astro adapter refuses to replace project source directories', async () => {
+  const { buildAstro } = await import('../src/adapters/astro.mjs');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ds-astro-safe-'));
+  try {
+    await assert.rejects(
+      buildAstro(root, 'src', {}),
+      /protected project directory/,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('verify reports broken local assets and returns a failing exit code', async (t) => {
+  const cwd = await temporaryProject(t);
+  const { mkdir } = await import('node:fs/promises');
+  await mkdir(path.join(cwd, 'dist'));
+  await writeFile(
+    path.join(cwd, 'dist/index.html'),
+    '<img src="/missing.svg">',
+  );
+  await writeFile(
+    path.join(cwd, 'ds.config.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      generator: { command: ['true'], outputDir: 'dist' },
+      optimization: {
+        html: { minify: false },
+        criticalCss: {
+          enabled: false,
+          routes: [],
+          allowRules: [],
+          preload: 'body',
+        },
+        compression: { gzip: false, brotli: false },
+      },
+    }),
+  );
+  const result = run(cwd, ['verify', '--json']);
+  assert.equal(result.status, 1);
+  assert.equal(
+    JSON.parse(result.stdout).errors[0].reason,
+    'missing local resource',
+  );
+});
+
+test('clean dry-run preserves output and clean removes only the declared directory', async (t) => {
+  const cwd = await temporaryProject(t);
+  const { mkdir } = await import('node:fs/promises');
+  await mkdir(path.join(cwd, 'dist'));
+  await writeFile(
+    path.join(cwd, 'dist/index.html'),
+    '<h1>Keep until confirmed</h1>',
+  );
+  await writeFile(
+    path.join(cwd, 'ds.config.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      generator: { command: ['true'], outputDir: 'dist' },
+      optimization: {
+        html: { minify: false },
+        criticalCss: {
+          enabled: false,
+          routes: [],
+          allowRules: [],
+          preload: 'body',
+        },
+        compression: { gzip: false, brotli: false },
+      },
+    }),
+  );
+  const preview = run(cwd, ['clean', '--dry-run']);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(
+    await readFile(path.join(cwd, 'dist/index.html'), 'utf8'),
+    /Keep until confirmed/,
+  );
+  const cleaned = run(cwd, ['clean']);
+  assert.equal(cleaned.status, 0, cleaned.stderr);
+  await assert.rejects(readFile(path.join(cwd, 'dist/index.html')));
+  assert.notEqual(run(cwd, ['clean', '--dir', 'src']).status, 0);
+});
+
+test('init --mode writes a starter config that validates for every mode', async (t) => {
+  const { validateConfig } = await import('../src/config.mjs');
+  const { ALL_MODES } = await import('../src/modes.mjs');
+  for (const mode of ALL_MODES) {
+    const cwd = await temporaryProject(t);
+    const result = run(cwd, ['init', '--mode', mode]);
+    assert.equal(result.status, 0, result.stderr);
+    const config = JSON.parse(
+      await readFile(path.join(cwd, 'ds.config.json'), 'utf8'),
+    );
+    assert.equal(validateConfig(config).mode, mode);
+  }
+  const cwd = await temporaryProject(t);
+  const bad = run(cwd, ['init', '--mode', 'spa']);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /Unknown mode "spa"/);
+  const dry = run(cwd, ['init', '--mode', 'static-html', '--dry-run']);
+  assert.match(dry.stdout, /"mode": "static-html"/);
+});

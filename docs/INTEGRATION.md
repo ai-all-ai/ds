@@ -2,11 +2,39 @@
 
 DS is the build-output layer of the AI.ALL ecosystem. DS7 and UI depend on it; DS depends on neither.
 
-| Consumer | Uses | For |
+| Consumer | Uses                                  | For                                                                                         |
+| -------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| DS7      | CLI `ds build`, Node API, Nuxt module | `generate:optimized` in initialized projects, size reports next to `ds7 audit perf`.        |
+| UI       | Nuxt module, Node API                 | Production minification and compression defaults for the brandbook and Nuxt sites using UI. |
+| A site   | CLI or Nuxt module                    | Optimized static output without extra tooling.                                              |
+
+## Technology catalog
+
+DS7 owns the rules; DS builds and optimises the output and measures it against those rules. The [DS7 technology catalog](https://github.com/ai-all-ai/ds7/blob/main/01-architecture/TECHNOLOGY-PROFILES.md) gives each technology a permanent ID, its default, when it applies, alternatives and limits, and the test that proves it. DS implements these IDs:
+
+| ID | DS feature | Default |
 | --- | --- | --- |
-| DS7 | CLI `ds build`, Node API, Nuxt module | `generate:optimized` in initialized projects, size reports next to `ds7 audit perf`. |
-| UI | Nuxt module, Node API | Production minification and compression defaults for the brandbook and Nuxt sites using UI. |
-| A site | CLI or Nuxt module | Optimized static output without extra tooling. |
+| `RENDER-ASTRO-01` | `astro-ssg` mode, Vue islands | project choice |
+| `BUILD-NUXT-01` | `nuxt-ssg` and `nuxt-build` modes, Nuxt module | project choice |
+| `BUILD-ASSETS-01` | `optimization.assets.minifyCss`, `minifyJs` | off |
+| `BUILD-HTML-MINIFY-01` | `optimization.html.minify` | off |
+| `BUILD-CRITICAL-CSS-01` | `optimization.criticalCss` | off |
+| `CSS-MANGLE-01` | `mangle` | off |
+| `DELIVERY-COMPRESS-01` | `optimization.compression` | on |
+| `BUILD-MANIFEST-01` | `optimization.manifest`, `ds verify --hashes` | on |
+| `PERF-BUDGET-01` | `optimization.budgets` (the numbers come from the project's DS7 policy) | off |
+| `BUILD-CACHE-01` | `optimization.cache` | off |
+| `DELIVERY-HOSTING-01` | `optimization.deploy.profile` | off |
+| `DEV-PREVIEW-01` | `ds preview` | command |
+
+Image processing belongs to UI and quality checks (SEO, accessibility, Lighthouse) to DS7; DS has neither. To choose options, start with the [beginner guide](GUIDE.md).
+
+## In an Astro site
+
+Install Astro, `@astrojs/vue`, Vue and DS in the site. Keep the project's Astro
+configuration and route files in the project; DS owns only the build adapter.
+Choose `mode: "astro-ssg"`, set `generator.outputDir`, then run `ds generate`.
+The framework's explicit `client:*` directives decide island hydration.
 
 ## In a Nuxt site
 
@@ -26,6 +54,12 @@ export default defineNuxtConfig({
 npm run generate:optimized   # nuxt generate, then ds optimize on .output/public
 ```
 
+Alternatively set `mode: "nuxt-ssg"` in `ds.config.json` and run `ds generate`.
+For a Vue site with its own render entry, set `mode: "vue-ssg"` (see [Configuration](CONFIG.md)).
+DS invokes the locally installed Nuxt CLI without a shell, requires the native
+`.output/public` directory, preserves an existing output if generation or
+optimization fails, then measures and compresses the generated public files.
+
 ## Nuxt module options
 
 The module only acts in production builds and never overrides a value the project set itself.
@@ -34,34 +68,62 @@ The module only acts in production builds and never overrides a value the projec
 export default defineNuxtConfig({
   modules: ['@ai.all/ds/nuxt'],
   ds: {
-    minify: true,                          // vite.build.minify and cssMinify, when unset
+    minify: true, // vite.build.minify and cssMinify, when unset
     compression: { gzip: true, brotli: true }, // nitro.compressPublicAssets, when unset
   },
 });
 ```
 
-| Option | Default | Effect | Off |
-| --- | --- | --- | --- |
-| `minify` | `true` | Sets `vite.build.minify` and `vite.build.cssMinify` to `true` if the project left them unset. | `minify: false` |
-| `compression.gzip` / `compression.brotli` | `true` | Sets `nitro.compressPublicAssets` (or its missing keys). | `compression: false`, or set the key to `false` |
+| Option                                    | Default | Effect                                                                                        | Off                                             |
+| ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `minify`                                  | `true`  | Sets `vite.build.minify` and `vite.build.cssMinify` to `true` if the project left them unset. | `minify: false`                                 |
+| `compression.gzip` / `compression.brotli` | `true`  | Sets `nitro.compressPublicAssets` (or its missing keys).                                      | `compression: false`, or set the key to `false` |
+
+Install the module from npm, from a packed tarball (`npm pack`, then `npm install ./ai.all-ds-<version>.tgz`) or as a linked folder (`npm link` or a `file:` dependency). The module does not import `nuxt/kit`, so a linked copy loads even though Node cannot resolve `nuxt` from the DS folder.
 
 ## Node API
 
 ```js
-import { loadConfig, resolveOutputDirectory, runGenerator, optimizeOutput, analyzeOutput, formatReport } from '@ai.all/ds';
+import {
+  defineConfig,
+  resolveConfig,
+  doctor,
+  build,
+  generate,
+  analyze,
+  verify,
+  loadConfig,
+  resolveOutputDirectory,
+  runGenerator,
+  optimizeOutput,
+  analyzeOutput,
+  formatReport,
+} from '@ai.all/ds';
 ```
 
-| Export | Signature | Returns / throws |
-| --- | --- | --- |
-| `DEFAULT_CONFIG` | object | The config `ds init` writes. |
-| `loadConfig(root, file = 'ds.config.json')` | async | Validated config merged with defaults. Throws when the file is missing, not JSON or invalid. |
-| `validateConfig(object)` | sync | A normalized copy. Throws on the first invalid key. |
-| `resolveOutputDirectory(root, dir)` | async | Real path of `dir`. Throws when it is not a directory inside `root`. |
-| `runGenerator(command, cwd)` | async | Resolves when the command exits with 0, rejects otherwise. No shell. |
-| `optimizeOutput(dir, config.optimization)` | async | `{ htmlFiles, changedHtmlFiles, criticalCssFiles, gzipFiles, brotliFiles, addedOrUpdatedSidecars, initialFileCount, report }` |
-| `analyzeOutput(dir)` | async | `report`: `{ fileCount, totalRawBytes, compressible: { files, rawBytes, gzipBytes, brotliBytes }, groups: { html, css, javascript, other } }`. `.gz` and `.br` files are not counted. |
-| `formatReport(report, label)` | sync | The text table `ds analyze` prints. |
-| `applyProductionDefaults(nuxt, options)` | sync | What the Nuxt module runs; for tools that configure Nuxt themselves. |
+| Export                                      | Signature | Returns / throws                                                                                                                                                                      |
+| ------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEFAULT_CONFIG`                            | object    | The config `ds init` writes.                                                                                                                                                          |
+| `loadConfig(root, file = 'ds.config.json')` | async     | Validated config merged with defaults. Throws when the file is missing, not JSON or invalid.                                                                                          |
+| `validateConfig(object)`                    | sync      | A normalized copy. Throws on the first invalid key.                                                                                                                                   |
+| `defineConfig(object)`                      | sync      | Validate and return a config object with safe defaults.                                                                                                                               |
+| `resolveConfig(root, file?)`                | async     | Alias for `loadConfig`.                                                                                                                                                               |
+| `doctor(root?)`                             | async     | Runtime, package manager, framework versions and conflict warnings.                                                                                                                   |
+| `build(root, config?)`                      | async     | Run the selected Astro adapter or configured generator; typed `DSBuildError` on failure.                                                                                              |
+| `generate(root, config?)`                   | async     | Generate the configured static site for `astro-ssg`, `nuxt-ssg`, `vue-ssg` or `static-html`. Rejects `custom`, `vue-spa` and `nuxt-build`.                                                                                                                       |
+| `analyze(dir)`                              | async     | Analyze raw, gzip and Brotli output sizes.                                                                                                                                            |
+| `verify(dir, options?)`                     | async     | Validate local HTML routes/assets; strict mode also rejects localhost URLs.                                                                                                           |
+| `resolveOutputDirectory(root, dir)`         | async     | Real path of `dir`. Throws when it is not a directory inside `root`.                                                                                                                  |
+| `runGenerator(command, cwd)`                | async     | Resolves when the command exits with 0, rejects otherwise. No shell.                                                                                                                  |
+| `optimizeOutput(dir, config.optimization)`  | async     | `{ htmlFiles, changedHtmlFiles, criticalCssFiles, gzipFiles, brotliFiles, addedOrUpdatedSidecars, initialFileCount, report }`                                                         |
+| `analyzeOutput(dir)`                        | async     | `report`: `{ fileCount, totalRawBytes, compressible: { files, rawBytes, gzipBytes, brotliBytes }, groups: { html, css, javascript, other } }`. `.gz` and `.br` files are not counted. |
+| `formatReport(report, label)`               | sync      | The text table `ds analyze` prints.                                                                                                                                                   |
+| `applyProductionDefaults(nuxt, options)`    | sync      | What the Nuxt module runs; for tools that configure Nuxt themselves.                                                                                                                  |
+
+The Astro `build` result includes `islandManifest` with each generated page,
+component/renderer assets, hydration strategy and options. When class mangling is
+enabled it also includes the private transform report. The CLI prints counts,
+not the private class mapping.
 
 Typical use from another tool:
 
@@ -76,4 +138,4 @@ console.log(formatReport(result.report, config.generator.outputDir));
 
 ## Versions
 
-DS is a beta on npm `next`. Consumers pin a range such as `^0.1.0-beta.0` and update DS before DS7 and UI, so the ecosystem moves in the order DS, AI.ALL, UI, DS7.
+DS is a pre-release on npm `next`. Consumers pin a caret range of the DS version they tested and update DS before DS7 and UI, so the ecosystem moves in the order DS, AI.ALL, UI, DS7.

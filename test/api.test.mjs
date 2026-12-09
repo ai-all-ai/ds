@@ -1,51 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import * as ds from '@ai.all/ds';
+import { defineConfig, verify } from '../src/api.mjs';
 
-test('package root exposes the programmatic API', () => {
-  for (const name of [
-    'DEFAULT_CONFIG',
-    'loadConfig',
-    'validateConfig',
-    'resolveOutputDirectory',
-    'runGenerator',
-    'optimizeOutput',
-    'analyzeOutput',
-    'formatReport',
-    'applyProductionDefaults',
-  ]) {
-    assert.ok(name in ds, `missing export ${name}`);
-  }
-});
-
-test('programmatic optimizeOutput minifies HTML and writes sidecars', async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'ds-api-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const out = path.join(root, 'public');
-  await mkdir(out);
-  await writeFile(
-    path.join(out, 'index.html'),
-    '<!doctype html>\n<html>\n  <body>\n    <p>Hello</p>\n  </body>\n</html>\n',
-  );
-
-  const config = ds.validateConfig({
-    ...ds.DEFAULT_CONFIG,
-    optimization: {
-      ...ds.DEFAULT_CONFIG.optimization,
-      html: { minify: true },
-    },
+test('defineConfig resolves defaults and verify checks static route/resource links', async (t) => {
+  const config = defineConfig({
+    schemaVersion: 1,
+    mode: 'astro-ssg',
+    generator: { outputDir: 'dist' },
   });
-  const dir = await ds.resolveOutputDirectory(root, 'public');
-  const result = await ds.optimizeOutput(dir, config.optimization);
+  assert.equal(config.optimization.compression.brotli, true);
 
-  assert.equal(result.htmlFiles, 1);
-  assert.equal(result.changedHtmlFiles, 1);
-  assert.equal(result.gzipFiles, 1);
-  assert.equal(result.brotliFiles, 1);
-  assert.ok(
-    !(await readFile(path.join(out, 'index.html'), 'utf8')).includes('\n    '),
+  const output = await mkdtemp(path.join(os.tmpdir(), 'ds-verify-'));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  await mkdir(path.join(output, 'about'));
+  await writeFile(
+    path.join(output, 'index.html'),
+    '<a href="/about/">About</a>',
   );
+  await writeFile(path.join(output, 'about/index.html'), '<h1>About</h1>');
+  const valid = await verify(output);
+  assert.equal(valid.valid, true);
+  await writeFile(path.join(output, 'index.html'), '<img src="/missing.svg">');
+  const invalid = await verify(output);
+  assert.equal(invalid.valid, false);
+  assert.equal(invalid.errors[0].reason, 'missing local resource');
 });

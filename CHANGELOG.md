@@ -4,19 +4,62 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.2.0-beta.0] - 2026-12-09
+
+### Added
+
+- `ds init --mode <mode>`: writes a starter `ds.config.json` for one mode (output folder and mode settings filled in).
+- `docs/GUIDE.md`: beginner guide that explains how to choose the mode and which options to switch on for a project.
+- `optimization.manifest` (default true): set to false to stop writing `ds-manifest.json`.
+- `mangle.externalCss` and `mangle.scriptedPages`: class mangling now works for `nuxt-ssg`, `vue-ssg`, `static-html`, `vue-spa` and `custom` as well as Astro. Pages with JavaScript keep their classes unless `scriptedPages` is `analyze`; `externalCss` also renames private classes in external stylesheets (not when an `integrity` attribute pins the file).
+- `optimization.deploy`: writes hosting files for Netlify, Cloudflare Pages, GitHub Pages, Vercel, nginx or Apache (`_headers`, `vercel.json`, `nginx.ds.conf`, `.htaccess`, `.nojekyll`). Off by default.
+- `optimization.cache`: optional content-addressed cache for minification and compression of unchanged files. Off by default; not an incremental build.
+- `vueSsg.crawl` (`enabled`, `maxPages`): optional link crawl for `vue-ssg`. Follows internal absolute links, drops external URLs, file links, queries and fragments, stops at `maxPages` and reports discovered and skipped pages.
+- `ds preview --base <path>`: serves the output under a subpath; `/` redirects to it and other paths return 404.
+- `static-html` mode (`staticHtml.sourceDir`): copies a folder of finished HTML, CSS and JS to staging, optimizes it and swaps it into the output. The source folder is not changed.
+- `vue-spa` mode: runs the generator command for a Vite/Vue single-page build, requires `index.html` in the output, then optimizes it. It is not pre-rendered and `ds generate` rejects it.
+- `nuxt-build` mode: runs the generator command for a Nuxt SSR or hybrid build and optimizes the configured folder. It is not static and `ds generate` rejects it.
+- `optimization.assets.shortenModuleNames` (off by default): shortens local names to 1 to 2 characters in ES module files; exports, imports and `window.*` keep their names. `.mjs` files are now minified too.
+- `ds-manifest.json`: sha256 and size of every output file, written by build, generate and optimize; `ds verify --hashes` reports changed, missing and unlisted files.
+- `ds verify --base <path>`: checks output that is served from a subpath (for example Astro `base`). Links outside the base path are reported.
+- `ds preview`: local static server for the build output with clean URLs, `404.html`, precompressed `.br`/`.gz` sidecars, read-only.
+- Astro static adapter (`mode: "astro-ssg"`): builds through the project's Astro installation, keeps the previous output if a build fails, and returns a page and island manifest from the API.
+- Vue SSG adapter (`mode: "vue-ssg"`): renders routes from a project entry (`routes`, `render(path)`) to static HTML. Refuses empty client shells and pages without visible text.
+- Static compatibility checks for `nuxt-ssg` and `astro-ssg`: errors stop the build with exit code 1; warnings cover SSR-only parts, server routes and hybrid output.
+- `ds doctor` reports the runtime, framework versions and static compatibility findings.
+- `optimization.assets`: minifies standalone `.css` and `.js` files with esbuild. Off by default; switch on `minifyCss` and `minifyJs` per project. Names are kept, files that reference a source map are skipped, and no file grows.
+- `optimization.budgets`: optional total gzip budgets for JavaScript and CSS in KiB. A budget that is exceeded fails the build and keeps the previous output.
+- `ds clean` and dry-run planning for `init` and `build`.
+- TypeScript declarations for the new modes and options. The package exports its types.
+
+### Changed
+
+- esbuild 0.28.2 (was 0.27.7); the minification tests and the Astro island browser check pass on it.
+
+### Documentation
+
+- `docs/INTEGRATION.md` maps each DS7 technology catalog ID that DS implements to its option and default.
+
+### Fixed
+
+- Nuxt module no longer imports `nuxt/kit`, so `@ai.all/ds/nuxt` also loads when DS is linked into a project (`npm link`, `file:`).
+
 ## [0.1.0-beta.1] - 2026-12-03
 
 ### Added
+
 - `docs/CONFIG.md`: every config key with type and default, what HTML minification changes, common errors.
 - `docs/INTEGRATION.md`: use from DS7, UI and Nuxt sites, Nuxt module options, Node API signatures and return values.
 - `docs/DELIVERY.md`: serving the `.br` and `.gz` sidecars with nginx, Caddy and CDNs.
 
 ### Changed
+
 - Docs list 0.1.0-beta.0 as published on npm `next`.
 
 ## [0.1.0-beta.0] - 2026-12-03
 
 ### Added
+
 - A beta CLI to initialize a static build config, run a configured generator, optimize generated HTML, and analyze output sizes.
 - An optional Nuxt 4 module that enables framework minification and Nitro compression defaults without replacing explicit project settings.
 - Opt-in, route-scoped document-matched critical CSS processing that preserves source stylesheets.
@@ -24,5 +67,6 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 - A Node API at `@ai.all/ds` (config loading, generator run, optimization, size report) so DS7 and UI can reuse the pipeline without spawning the CLI.
 
 ### Safety
+
 - Keep framework rendering and hashed JS/CSS optimization in the framework's build tool.
 - Keep HTML minification and critical CSS disabled or narrowly scoped until the generated output has been checked.

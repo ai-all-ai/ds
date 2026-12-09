@@ -23,8 +23,10 @@ npx ds init
 | If you need to                                 | Start with                                          |
 | ---------------------------------------------- | --------------------------------------------------- |
 | Configure and use the CLI                      | [Quick start](#quick-start) · [Commands](#commands) |
+| Start here: choose what your project needs     | [Beginner guide](docs/GUIDE.md)                     |
 | Look up every config key and error             | [Configuration](docs/CONFIG.md)                     |
 | Use DS from DS7, UI or a Nuxt site             | [Integration and Node API](docs/INTEGRATION.md)     |
+| Build an Astro site with Vue islands           | [Astro setup](docs/ASTRO.md)                        |
 | Serve the `.br` and `.gz` files                | [Delivery](docs/DELIVERY.md)                        |
 | Prepare or publish a beta release              | [Release process](docs/RELEASE.md)                  |
 | Choose a generator and output flow             | [Static sites](docs/STATIC-SITES.md)                |
@@ -48,12 +50,16 @@ npx ds init
 See [ecosystem boundaries, dependencies, compatibility and verified versions](docs/ECOSYSTEM.md).
 <!-- ecosystem:end -->
 
+## Astro SSG and Vue islands
+
+Astro is the primary static generator. Use `mode: "astro-ssg"` and `ds generate` with a project-owned Astro configuration and `@astrojs/vue`. Static components do not load Vue runtime; interactive components require an explicit Astro `client:*` directive. Nuxt projects can use `mode: "nuxt-ssg"` to run the consumer's Nuxt CLI `generate` into `.output/public`. See [Astro setup and current limits](docs/ASTRO.md).
+
 ## Overview
 
 DS orchestrates a static build and applies carefully scoped processing to its generated output. It does not replace the framework: Nuxt, Vite, Astro or another generator remains responsible for rendering, route discovery, bundling and content hashes.
 
 - **Static generation:** run the configured framework generator and process its output directory.
-- **JavaScript and CSS:** leave bundling and minification to the framework before asset filenames are hashed.
+- **Standalone JavaScript and CSS:** the framework owns bundling and content hashes. DS minifies the remaining `.css` and `.js` files in the output with esbuild (whitespace and syntax only, names kept). Turn this off with `optimization.assets`.
 - **HTML minification:** opt in only after checking hydration and rendered text.
 - **Critical CSS:** opt in for explicit generated HTML paths. The beta matches selectors against document markup; it does not calculate viewport-specific above-the-fold CSS.
 - **Compression:** write gzip and Brotli sidecars for a static server or CDN configured to serve them.
@@ -118,12 +124,12 @@ Run the optimized build when the script is available:
 npm run generate:optimized
 ```
 
-For Astro or another static generator, set `generator.command` and `generator.outputDir` in `ds.config.json`, then run `ds build`. For example:
+For Astro, set `mode` to `astro-ssg`, configure Astro and `@astrojs/vue`, then run `ds generate`. For a Vue site without Astro or Nuxt, set `mode` to `vue-ssg` and provide the render entry described in [Configuration](docs/CONFIG.md). A folder of finished HTML, CSS and JS uses `static-html` with `staticHtml.sourceDir`. A Vite/Vue single-page build uses `vue-spa`, and a Nuxt SSR or hybrid build uses `nuxt-build`; both run your generator command with `ds build` and are not pre-rendered static sites. Other generators use the `custom` command mode with `ds build`. For example:
 
 ```json
 {
+  "mode": "astro-ssg",
   "generator": {
-    "command": ["npm", "run", "build"],
     "outputDir": "dist"
   }
 }
@@ -138,34 +144,54 @@ npx ds analyze
 
 ## Commands
 
-| Command                              | Purpose                                                                                                    |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `ds init`                            | Create the starter config and add an optimized generation script when the project has a `generate` script. |
-| `ds build`                           | Run the configured static generator and optimize its output.                                               |
-| `ds optimize [--dir <path>]`         | Optimize an existing output directory.                                                                     |
-| `ds analyze [--dir <path>] [--json]` | Report raw, gzip and Brotli sizes.                                                                         |
+- ds doctor [--cwd <project>] [--json] reports Node, package manager, framework, and Astro/Vue/Vite/Nuxt versions.
+- ds init --dry-run prints the planned config action without writing files.
+- ds build --dry-run validates configuration and prints the generator command, output directory, and optimization settings without running the generator.
+
+| Command                               | Purpose                                                                                                    |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ds init`                             | Create the starter config and add an optimized generation script when the project has a `generate` script. |
+| `ds generate`                         | Run the static adapter for `astro-ssg`, `nuxt-ssg`, `vue-ssg` or `static-html` and optimize its staged output. |
+| `ds build`                            | Run the configured custom generator and optimize its output.                                               |
+| `ds optimize [--dir <path>]`          | Optimize an existing output directory.                                                                     |
+| `ds analyze [--dir <path>] [--json]`  | Report raw, gzip and Brotli sizes.                                                                         |
+| `ds verify [--dir <path>] [--strict]` | Check local HTML routes and assets, optionally rejecting localhost URLs.                                   |
+| `ds clean [--dir <path>] [--dry-run]` | Remove the configured output directory.                                                                    |
 
 ## Node API
 
 Other tools, such as DS7 and UI, can call DS directly instead of spawning the CLI:
 
 ```js
-import { loadConfig, resolveOutputDirectory, optimizeOutput, formatReport } from '@ai.all/ds';
+import {
+  defineConfig,
+  loadConfig,
+  build,
+  generate,
+  analyze,
+  verify,
+  resolveOutputDirectory,
+  optimizeOutput,
+  formatReport,
+} from '@ai.all/ds';
 
 const config = await loadConfig(process.cwd());
-const dir = await resolveOutputDirectory(process.cwd(), config.generator.outputDir);
+const dir = await resolveOutputDirectory(
+  process.cwd(),
+  config.generator.outputDir,
+);
 const result = await optimizeOutput(dir, config.optimization);
 console.log(formatReport(result.report, config.generator.outputDir));
 ```
 
-The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`. Signatures and return values: [Node API](docs/INTEGRATION.md#node-api).
+The root export also provides `DEFAULT_CONFIG`, `validateConfig`, `resolveConfig`, `doctor`, `runGenerator`, `analyzeOutput` and `applyProductionDefaults`, with TypeScript declarations. Signatures and return values: [Node API](docs/INTEGRATION.md#node-api).
 
 Generator commands are configured as an executable and argument array; DS does not run them through a shell. Output directories must stay inside the project root.
 
 ## Optimization defaults and limits
 
 - Nuxt's `nuxt generate` prerenders pages into `.output/public`; explicit dynamic routes belong in Nuxt's `nitro.prerender.routes`.
-- DS does not post-process hashed JavaScript or CSS, avoiding stale hashes, source-map issues and framework-manifest mismatches.
+- DS minifies standalone `.css` and `.js` files only when you switch on `optimization.assets.minifyCss` or `minifyJs` (both off by default). Names stay the same, files that reference a source map are skipped, and no file grows. Leave it off when something compares these files with their hashes (integrity attributes, framework manifests).
 - HTML minification and critical CSS are disabled by default.
 - Critical CSS requires explicit generated `.html` paths. Beasties matches CSS selectors against the document, not a browser viewport. The source stylesheet remains unchanged, so matching rules may be transferred both inline and externally.
 - Gzip and Brotli sidecars are enabled by default for compressible files. The web server or CDN must negotiate and serve them.
@@ -174,7 +200,7 @@ See [static generation](docs/STATIC-SITES.md) and [critical CSS](docs/CRITICAL-C
 
 ## Release
 
-Versioning, release steps and rules: [docs/RELEASE.md](docs/RELEASE.md). The change history is in [CHANGELOG.md](CHANGELOG.md). `0.1.0-beta.0` is the first pre-release, on the npm `next` tag; its CLI, API and config may change before a stable release.
+Versioning, release steps and rules: [docs/RELEASE.md](docs/RELEASE.md). The change history is in [CHANGELOG.md](CHANGELOG.md). The package is a pre-release on the npm `next` tag; its CLI, API and config may change before a stable release.
 
 ## Contributing and security
 

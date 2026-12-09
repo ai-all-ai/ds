@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { DEPLOY_PROFILES, normalizeImmutablePath } from './deploy.mjs';
 
 export const DEFAULT_CONFIG = {
   $schema:
@@ -18,6 +19,20 @@ export const DEFAULT_CONFIG = {
       preload: 'body',
     },
     compression: { gzip: true, brotli: true },
+    assets: { minifyCss: false, minifyJs: false, shortenModuleNames: false },
+    budgets: { javascriptGzipKb: null, cssGzipKb: null },
+    deploy: { profile: null, immutablePaths: ['_astro/', '_nuxt/', 'assets/'] },
+    cache: { enabled: false, dir: 'node_modules/.cache/ds' },
+    manifest: true,
+  },
+  mangle: {
+    mode: 'safe',
+    classes: false,
+    privatePrefixes: [],
+    preserve: [],
+    dynamic: 'preserve-and-report',
+    externalCss: false,
+    scriptedPages: 'protect',
   },
 };
 
@@ -52,7 +67,88 @@ export function validateConfig(input) {
     'schemaVersion',
     'generator',
     'optimization',
+    'mode',
+    'mangle',
+    'vueSsg',
+    'staticHtml',
   ]);
+  if (
+    input.mode !== undefined &&
+    input.mode !== 'astro-ssg' &&
+    input.mode !== 'nuxt-ssg' &&
+    input.mode !== 'vue-ssg' &&
+    input.mode !== 'static-html' &&
+    input.mode !== 'vue-spa' &&
+    input.mode !== 'nuxt-build' &&
+    input.mode !== 'custom'
+  )
+    throw new Error(
+      'mode must be astro-ssg, nuxt-ssg, vue-ssg, static-html, vue-spa, nuxt-build, or custom.',
+    );
+  const vueSsg = {
+    entry: 'ds.ssr.mjs',
+    ...input.vueSsg,
+    crawl: { enabled: false, maxPages: 100, ...input.vueSsg?.crawl },
+  };
+  assertRecord(vueSsg, 'vueSsg');
+  assertKeys(vueSsg, 'vueSsg', ['entry', 'crawl']);
+  assertRecord(vueSsg.crawl, 'vueSsg.crawl');
+  assertKeys(vueSsg.crawl, 'vueSsg.crawl', ['enabled', 'maxPages']);
+  if (typeof vueSsg.crawl.enabled !== 'boolean') {
+    throw new Error('vueSsg.crawl.enabled must be a boolean.');
+  }
+  if (
+    !Number.isInteger(vueSsg.crawl.maxPages) ||
+    vueSsg.crawl.maxPages < 1 ||
+    vueSsg.crawl.maxPages > 10000
+  ) {
+    throw new Error(
+      'vueSsg.crawl.maxPages must be an integer from 1 to 10000.',
+    );
+  }
+  if (typeof vueSsg.entry !== 'string' || !vueSsg.entry.trim()) {
+    throw new Error('vueSsg.entry must be a non-empty path.');
+  }
+  const staticHtml = { sourceDir: 'public', ...input.staticHtml };
+  assertRecord(staticHtml, 'staticHtml');
+  assertKeys(staticHtml, 'staticHtml', ['sourceDir']);
+  if (
+    typeof staticHtml.sourceDir !== 'string' ||
+    !staticHtml.sourceDir.trim() ||
+    path.isAbsolute(staticHtml.sourceDir)
+  ) {
+    throw new Error('staticHtml.sourceDir must be a relative folder path.');
+  }
+  const mangle = { ...DEFAULT_CONFIG.mangle, ...input.mangle };
+  assertRecord(mangle, 'mangle');
+  assertKeys(mangle, 'mangle', [
+    'mode',
+    'classes',
+    'privatePrefixes',
+    'preserve',
+    'dynamic',
+    'externalCss',
+    'scriptedPages',
+  ]);
+  if (!['safe', 'advanced', 'aggressive', 'audit'].includes(mangle.mode)) {
+    throw new Error(
+      'mangle.mode must be safe, advanced, aggressive, or audit.',
+    );
+  }
+  if (typeof mangle.classes !== 'boolean') {
+    throw new Error('mangle.classes must be a boolean.');
+  }
+  assertStringArray(mangle.privatePrefixes, 'mangle.privatePrefixes');
+  assertStringArray(mangle.preserve, 'mangle.preserve');
+  if (mangle.dynamic !== 'preserve-and-report') {
+    throw new Error('mangle.dynamic must be preserve-and-report.');
+  }
+  if (typeof mangle.externalCss !== 'boolean') {
+    throw new Error('mangle.externalCss must be a boolean.');
+  }
+  if (!['protect', 'analyze'].includes(mangle.scriptedPages)) {
+    throw new Error('mangle.scriptedPages must be protect or analyze.');
+  }
   if (input.$schema !== undefined && typeof input.$schema !== 'string') {
     throw new Error('$schema must be a string.');
   }
@@ -76,7 +172,86 @@ export function validateConfig(input) {
     'html',
     'criticalCss',
     'compression',
+    'assets',
+    'budgets',
+    'deploy',
+    'cache',
+    'manifest',
   ]);
+  const budgets = {
+    ...DEFAULT_CONFIG.optimization.budgets,
+    ...input.optimization.budgets,
+  };
+  assertRecord(budgets, 'optimization.budgets');
+  assertKeys(budgets, 'optimization.budgets', [
+    'javascriptGzipKb',
+    'cssGzipKb',
+  ]);
+  for (const key of ['javascriptGzipKb', 'cssGzipKb']) {
+    if (
+      budgets[key] !== null &&
+      (typeof budgets[key] !== 'number' || !(budgets[key] > 0))
+    ) {
+      throw new Error(
+        `optimization.budgets.${key} must be a positive number or null.`,
+      );
+    }
+  }
+  const deploy = {
+    ...DEFAULT_CONFIG.optimization.deploy,
+    ...input.optimization.deploy,
+  };
+  assertRecord(deploy, 'optimization.deploy');
+  assertKeys(deploy, 'optimization.deploy', ['profile', 'immutablePaths']);
+  if (deploy.profile !== null && !DEPLOY_PROFILES.includes(deploy.profile)) {
+    throw new Error(
+      `optimization.deploy.profile must be null or one of: ${DEPLOY_PROFILES.join(', ')}.`,
+    );
+  }
+  assertStringArray(
+    deploy.immutablePaths,
+    'optimization.deploy.immutablePaths',
+  );
+  const immutablePaths = deploy.immutablePaths.map(normalizeImmutablePath);
+  const manifest =
+    input.optimization.manifest ?? DEFAULT_CONFIG.optimization.manifest;
+  if (typeof manifest !== 'boolean') {
+    throw new Error('optimization.manifest must be a boolean.');
+  }
+  const cache = {
+    ...DEFAULT_CONFIG.optimization.cache,
+    ...input.optimization.cache,
+  };
+  assertRecord(cache, 'optimization.cache');
+  assertKeys(cache, 'optimization.cache', ['enabled', 'dir']);
+  if (typeof cache.enabled !== 'boolean') {
+    throw new Error('optimization.cache.enabled must be a boolean.');
+  }
+  if (
+    typeof cache.dir !== 'string' ||
+    !cache.dir.trim() ||
+    path.isAbsolute(cache.dir) ||
+    cache.dir.split(/[\\/]/).includes('..')
+  ) {
+    throw new Error(
+      'optimization.cache.dir must be a relative folder inside the project, without "..".',
+    );
+  }
+  const assets = {
+    ...DEFAULT_CONFIG.optimization.assets,
+    ...input.optimization.assets,
+  };
+  assertRecord(assets, 'optimization.assets');
+  assertKeys(assets, 'optimization.assets', [
+    'minifyCss',
+    'minifyJs',
+    'shortenModuleNames',
+  ]);
+  for (const key of ['minifyCss', 'minifyJs', 'shortenModuleNames']) {
+    if (typeof assets[key] !== 'boolean') {
+      throw new Error(`optimization.assets.${key} must be a boolean.`);
+    }
+  }
   assertRecord(input.optimization.html, 'optimization.html');
   assertKeys(input.optimization.html, 'optimization.html', ['minify']);
   if (typeof input.optimization.html.minify !== 'boolean') {
@@ -135,6 +310,21 @@ export function validateConfig(input) {
   return {
     ...(input.$schema ? { $schema: input.$schema } : {}),
     schemaVersion: 1,
+    ...(input.mode ? { mode: input.mode } : {}),
+    ...(input.mode === 'vue-ssg'
+      ? {
+          vueSsg: {
+            entry: vueSsg.entry,
+            crawl: {
+              enabled: vueSsg.crawl.enabled,
+              maxPages: vueSsg.crawl.maxPages,
+            },
+          },
+        }
+      : {}),
+    ...(input.mode === 'static-html'
+      ? { staticHtml: { sourceDir: staticHtml.sourceDir } }
+      : {}),
     generator: {
       command: [...input.generator.command],
       outputDir: input.generator.outputDir,
@@ -148,6 +338,27 @@ export function validateConfig(input) {
         preload: critical.preload,
       },
       compression: { ...input.optimization.compression },
+      assets: {
+        minifyCss: assets.minifyCss,
+        minifyJs: assets.minifyJs,
+        shortenModuleNames: assets.shortenModuleNames,
+      },
+      budgets: {
+        javascriptGzipKb: budgets.javascriptGzipKb,
+        cssGzipKb: budgets.cssGzipKb,
+      },
+      deploy: { profile: deploy.profile, immutablePaths },
+      cache: { enabled: cache.enabled, dir: cache.dir },
+      manifest,
+    },
+    mangle: {
+      mode: mangle.mode,
+      classes: mangle.classes,
+      privatePrefixes: [...mangle.privatePrefixes],
+      preserve: [...mangle.preserve],
+      dynamic: mangle.dynamic,
+      externalCss: mangle.externalCss,
+      scriptedPages: mangle.scriptedPages,
     },
   };
 }
@@ -193,11 +404,43 @@ export async function loadConfig(projectRoot, configFile = 'ds.config.json') {
         ...parsed?.optimization?.compression,
       },
     },
+    mangle: { ...DEFAULT_CONFIG.mangle, ...parsed?.mangle },
   };
   return validateConfig(merged);
 }
 
+export async function resolvePlannedOutputDirectory(projectRoot, outputDir) {
+  const root = await fs.realpath(projectRoot);
+  const output = path.resolve(root, outputDir);
+  const relative = path.relative(root, output);
+  if (
+    !relative ||
+    relative === '..' ||
+    relative.startsWith('..' + path.sep) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(
+      'The output directory must be a child of the project directory.',
+    );
+  }
+  let current = root;
+  for (const segment of relative.split(path.sep)) {
+    current = path.join(current, segment);
+    try {
+      const info = await fs.lstat(current);
+      if (info.isSymbolicLink()) {
+        throw new Error('Output paths must not traverse symbolic links.');
+      }
+    } catch (error) {
+      if (error.code === 'ENOENT') break;
+      throw error;
+    }
+  }
+  return output;
+}
+
 export async function resolveOutputDirectory(projectRoot, outputDir) {
+  await resolvePlannedOutputDirectory(projectRoot, outputDir);
   const root = await fs.realpath(projectRoot);
   const output = path.resolve(root, outputDir);
   const relative = path.relative(root, output);

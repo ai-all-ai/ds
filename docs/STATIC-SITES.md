@@ -6,7 +6,7 @@ DS runs a configured generator, then post-processes its output. It does not rend
 
 For Nuxt, `nuxt generate` prerenders routes into `.output/public`. Nuxt discovers pages by crawling links by default; dynamic routes that are not linked need to be listed in `nitro.prerender.routes`. The generator fails on route errors rather than handing DS an incomplete site.
 
-For other generators, change `generator.command` and `generator.outputDir`. For example, an Astro project commonly uses `["npm", "run", "build"]` and `dist`. Keep route configuration in the owning framework.
+For a Vue site with its own render entry, use `mode: "vue-ssg"`. The entry exports `routes` and `render(path)`; DS writes one HTML file per route. For finished HTML in a folder, use `mode: "static-html"` with `staticHtml.sourceDir`. For other generators, change `generator.command` and `generator.outputDir`. For example, an Astro project commonly uses `["npm", "run", "build"]` and `dist`. Keep route configuration in the owning framework.
 
 ```bash
 npx ds init
@@ -23,7 +23,7 @@ npm run generate:optimized
 4. **Delivery compression:** DS can write gzip and Brotli sidecars for compressible files. A web server or CDN must be configured to serve the pre-compressed variants.
 5. **Measure:** `ds analyze` reports raw, gzip and Brotli sizes for HTML, CSS, JavaScript and other compressible assets. Compare the same routes and assets before and after each change.
 
-DS never rewrites post-hash JS or CSS. This avoids stale hashes, broken source maps and mismatch with framework manifests.
+DS minifies standalone CSS and JavaScript files while `optimization.assets` is on. Names stay the same, files that reference a source map are skipped, and no file grows. If something compares these files with their hashes (integrity attributes, framework manifests), set `optimization.assets` to `false`.
 
 ## Project-specific checks
 

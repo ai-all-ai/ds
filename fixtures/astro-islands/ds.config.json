@@ -1,0 +1,12 @@
+{
+  "mode": "astro-ssg",
+  "generator": { "outputDir": "dist" },
+  "optimization": { "html": { "minify": true } },
+  "mangle": {
+    "mode": "aggressive",
+    "classes": true,
+    "privatePrefixes": ["ds-private-"],
+    "preserve": [],
+    "dynamic": "preserve-and-report"
+  }
+}

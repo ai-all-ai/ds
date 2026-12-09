@@ -65,7 +65,14 @@
               }
             },
             "preload": {
-              "oneOf": [{ "const": "body" }, { "const": false }]
+              "oneOf": [
+                {
+                  "const": "body"
+                },
+                {
+                  "const": false
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -82,6 +89,180 @@
             }
           },
           "additionalProperties": false
+        },
+        "assets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minifyCss": {
+              "type": "boolean",
+              "default": false
+            },
+            "minifyJs": {
+              "type": "boolean",
+              "default": false
+            },
+            "shortenModuleNames": {
+              "type": "boolean",
+              "default": false,
+              "description": "Rename local identifiers to 1-2 characters in ES module files. Exports, imports and global names keep their names."
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "javascriptGzipKb": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "default": null
+            },
+            "cssGzipKb": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "default": null
+            }
+          }
+        },
+        "deploy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "profile": {
+              "enum": [
+                null,
+                "netlify",
+                "cloudflare-pages",
+                "github-pages",
+                "vercel",
+                "nginx",
+                "apache"
+              ],
+              "default": null,
+              "description": "Write hosting files for this provider next to the built site. DS does not deploy."
+            },
+            "immutablePaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": ["_astro/", "_nuxt/", "assets/"],
+              "description": "Output folders with content-hashed files that get a one-year immutable cache header."
+            }
+          }
+        },
+        "cache": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Reuse minification and compression results for files whose content did not change. The generator still runs in full."
+            },
+            "dir": {
+              "type": "string",
+              "default": "node_modules/.cache/ds",
+              "description": "Cache folder, relative to the project root."
+            }
+          }
+        },
+        "manifest": {
+          "type": "boolean",
+          "default": true,
+          "description": "Write ds-manifest.json (sha256 and size of every output file) after optimization. Needed for `ds verify --hashes`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "mode": {
+      "enum": [
+        "astro-ssg",
+        "nuxt-ssg",
+        "vue-ssg",
+        "static-html",
+        "vue-spa",
+        "nuxt-build",
+        "custom"
+      ]
+    },
+    "vueSsg": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "type": "string",
+          "minLength": 1,
+          "default": "ds.ssr.mjs"
+        },
+        "crawl": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Follow internal links found in rendered pages and render the pages they point to."
+            },
+            "maxPages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 100,
+              "description": "Upper bound for all pages: listed routes plus discovered ones."
+            }
+          }
+        }
+      }
+    },
+    "staticHtml": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceDir": {
+          "type": "string",
+          "default": "public",
+          "description": "Folder with finished HTML, CSS and JS, relative to the project root. DS copies it into staging and optimizes the copy."
+        }
+      }
+    },
+    "mangle": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": ["safe", "advanced", "aggressive", "audit"]
+        },
+        "classes": {
+          "type": "boolean"
+        },
+        "privatePrefixes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "preserve": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dynamic": {
+          "const": "preserve-and-report"
+        },
+        "externalCss": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also rename private classes that are defined in external .css files. Files pinned by an integrity attribute are left alone."
+        },
+        "scriptedPages": {
+          "enum": ["protect", "analyze"],
+          "default": "protect",
+          "description": "For generators other than Astro: protect classes on pages that load JavaScript (protect), or rely on static analysis of that JavaScript only (analyze)."
         }
       },
       "additionalProperties": false
