@@ -1,17 +1,13 @@
-import { defineNuxtModule } from 'nuxt/kit';
-import { applyProductionDefaults } from '../src/nuxt-options.mjs';
+import {
+  applyProductionDefaults,
+  resolveModuleOptions,
+} from '../src/nuxt-options.mjs';
 
-export default defineNuxtModule({
-  meta: {
-    name: '@ai.all/ds',
-    configKey: 'ds',
-    compatibility: { nuxt: '^4.0.0' },
-  },
-  defaults: {
-    minify: true,
-    compression: { gzip: true, brotli: true },
-  },
-  setup(options, nuxt) {
-    applyProductionDefaults(nuxt, options);
-  },
-});
+// A plain function module: no `nuxt/kit` import, so it also loads when DS is linked (npm link, file:)
+// and Node cannot resolve Nuxt from the DS folder.
+export default function dsNuxtModule(inlineOptions, nuxt) {
+  applyProductionDefaults(
+    nuxt,
+    resolveModuleOptions(nuxt.options.ds, inlineOptions),
+  );
+}

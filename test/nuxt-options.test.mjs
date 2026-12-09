@@ -44,3 +44,31 @@ test('Nuxt module does not apply production transforms in development', () => {
 
   assert.deepEqual(nuxt.options, { dev: true });
 });
+
+test('Nuxt module options merge defaults, the ds config key and inline options', async () => {
+  const { resolveModuleOptions } = await import('../src/nuxt-options.mjs');
+  assert.deepEqual(resolveModuleOptions(), {
+    minify: true,
+    compression: { gzip: true, brotli: true },
+  });
+  assert.deepEqual(
+    resolveModuleOptions({ minify: false, compression: { brotli: false } }),
+    {
+      minify: false,
+      compression: { gzip: true, brotli: false },
+    },
+  );
+  assert.equal(resolveModuleOptions({ compression: false }).compression, false);
+  assert.equal(
+    resolveModuleOptions({ minify: false }, { minify: true }).minify,
+    true,
+  );
+});
+
+test('Nuxt module loads without resolving nuxt/kit and applies the ds config key', async () => {
+  const { default: dsNuxtModule } = await import('../nuxt/module.mjs');
+  const nuxt = { options: { dev: false, ds: { compression: false } } };
+  dsNuxtModule({}, nuxt);
+  assert.equal(nuxt.options.vite.build.minify, true);
+  assert.equal(nuxt.options.nitro, undefined);
+});

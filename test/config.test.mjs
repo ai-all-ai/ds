@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_CONFIG,
   loadConfig,
   resolveOutputDirectory,
+  resolvePlannedOutputDirectory,
 } from '../src/config.mjs';
 
 async function temporaryProject(t) {
@@ -32,6 +40,36 @@ test('configuration fills safe defaults and keeps critical CSS disabled', async 
   });
   assert.equal(config.optimization.criticalCss.enabled, false);
   assert.equal(config.optimization.html.minify, false);
+  assert.deepEqual(config.mangle, DEFAULT_CONFIG.mangle);
+});
+
+test('output planning refuses symlinks even when their target is inside the project', async (t) => {
+  const root = await temporaryProject(t);
+  await mkdir(path.join(root, 'real-dist'));
+  await symlink(path.join(root, 'real-dist'), path.join(root, 'linked-dist'));
+  await assert.rejects(
+    resolvePlannedOutputDirectory(root, 'linked-dist'),
+    /symbolic links/,
+  );
+  await assert.rejects(
+    resolveOutputDirectory(root, 'linked-dist'),
+    /symbolic links/,
+  );
+});
+
+test('mangle opt-in accepts private class prefixes and rejects unsafe dynamic modes', async (t) => {
+  const root = await temporaryProject(t);
+  const config = structuredClone(DEFAULT_CONFIG);
+  config.mangle.mode = 'aggressive';
+  config.mangle.classes = true;
+  config.mangle.privatePrefixes = ['ds-private-'];
+  await writeFile(path.join(root, 'ds.config.json'), JSON.stringify(config));
+  assert.deepEqual((await loadConfig(root)).mangle.privatePrefixes, [
+    'ds-private-',
+  ]);
+  config.mangle.dynamic = 'rewrite-anyway';
+  await writeFile(path.join(root, 'ds.config.json'), JSON.stringify(config));
+  await assert.rejects(loadConfig(root), /preserve-and-report/);
 });
 
 test('configuration requires explicit routes when critical CSS is enabled', async (t) => {
@@ -59,4 +97,15 @@ test('output directory resolution rejects project roots and paths outside the pr
     await resolveOutputDirectory(root, 'dist'),
     path.join(await realpath(root), 'dist'),
   );
+});
+
+test('Astro mode is preserved and an unknown adapter fails configuration', async (t) => {
+  const root = await temporaryProject(t);
+  const file = path.join(root, 'ds.config.json');
+  await writeFile(file, JSON.stringify({ mode: 'astro-ssg' }));
+  assert.equal((await loadConfig(root)).mode, 'astro-ssg');
+  await writeFile(file, JSON.stringify({ mode: 'nuxt-ssg' }));
+  assert.equal((await loadConfig(root)).mode, 'nuxt-ssg');
+  await writeFile(file, JSON.stringify({ mode: 'unavailable' }));
+  await assert.rejects(loadConfig(root), /mode must be/);
 });

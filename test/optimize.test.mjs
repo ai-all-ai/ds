@@ -31,6 +31,8 @@ test('critical CSS is opt-in, route-scoped, and keeps source CSS unchanged', asy
   const config = structuredClone(DEFAULT_CONFIG.optimization);
   config.criticalCss.enabled = true;
   config.criticalCss.routes = ['index.html'];
+  // Isolate critical CSS: asset minification is covered by assets.test.mjs.
+  config.assets = { minifyCss: false, minifyJs: false };
 
   const result = await optimizeOutput(root, config);
   const html = await readFile(path.join(root, 'index.html'), 'utf8');
