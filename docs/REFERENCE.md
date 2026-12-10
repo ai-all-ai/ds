@@ -6,7 +6,7 @@ This page describes the current package. Anything marked "planned" is not implem
 
 | Command | What it does | Flags |
 | --- | --- | --- |
-| `ds init` | Creates `ds.config.json` if it is missing. Never overwrites an existing file. | `--dry-run` prints the planned write and creates nothing |
+| `ds init` | Creates `ds.config.json` if it is missing. Never overwrites an existing file. | `--mode <mode>` writes a starter config for that mode; `--dry-run` prints the planned write and creates nothing |
 | `ds doctor` | Reports the runtime, package manager, framework versions and whether the configured generator can run. | `--cwd <project>`, `--json` |
 | `ds build` | Runs the adapter for the configured `mode` (or the custom generator command), then optimizes the output. | `--cwd`, `--config <file>`, `--dry-run` (prints the plan, runs nothing) |
 | `ds generate` | Same as build, but only for static modes `astro-ssg`, `nuxt-ssg`, `vue-ssg`, `static-html`. The modes `vue-spa`, `nuxt-build` and `custom` must use `build`. | `--cwd`, `--config`, `--dry-run` |
@@ -24,15 +24,15 @@ Set with `"mode"` in the config. Default when absent: the custom generator path.
 
 | Mode | Input | Output | Requires in the project | Result |
 | --- | --- | --- | --- | --- |
-| `astro-ssg` | Astro pages (`.astro`), optional Vue islands | Static HTML per page, islands hydrate only where declared | `astro`, `@astrojs/vue`, `vue` | Pure static HTML plus per-island JS. Only mode where CSS class mangling works. |
+| `astro-ssg` | Astro pages (`.astro`), optional Vue islands | Static HTML per page, islands hydrate only where declared | `astro`, `@astrojs/vue`, `vue` | Pure static HTML plus per-island JS. Class mangling also counts island hydration, so it protects only the classes islands use. |
 | `nuxt-ssg` | Nuxt 4 app | Output of `nuxt generate` | `nuxt` 4 | Static files. `generator.outputDir` must be `.output/public`. |
 | `vue-ssg` | Project entry module (default `ds.ssr.mjs`) that exports `routes` and `render(path)` | One HTML file per route (`/about/` → `about/index.html`, `/404` → `404.html`) | `vue` and `vue/server-renderer` used by the entry | Static HTML. Refuses an empty `<div id="app">` shell and pages with no visible text. |
 | `custom` | Anything | Whatever `generator.command` writes to `generator.outputDir` | Whatever the command needs | DS mangles (when enabled) and optimizes the output in place. |
-| `static-html` | A folder (`staticHtml.sourceDir`) of finished HTML, CSS and JS | Optimized copy of that folder in `generator.outputDir` | None | Needs at least one `.html` file. The source folder is never changed. Class mangling is not available. |
+| `static-html` | A folder (`staticHtml.sourceDir`) of finished HTML, CSS and JS | Optimized copy of that folder in `generator.outputDir` | None | Needs at least one `.html` file. The source folder is never changed. |
 | `vue-spa` | Vite/Vue project built by `generator.command` | HTML shell plus JS and CSS in `generator.outputDir` | Whatever the command needs | Not pre-rendered and not called SSG. DS requires `index.html` in the output and then optimizes it. `ds generate` rejects it. |
 | `nuxt-build` | Nuxt 4 SSR or hybrid project built by `generator.command` | Node server build; DS optimizes the folder named in `generator.outputDir` (normally `.output/public`) | `nuxt` 4 | Not static: routes need the Node server. DS changes only static assets in that folder. `ds generate` rejects it. |
 
-Adapter rules shared by all three static modes:
+Adapter rules shared by the static modes (`astro-ssg`, `nuxt-ssg`, `vue-ssg`, `static-html`):
 - The new output is built in a hidden staging folder inside the project and swapped in only after success. If a build fails, the previous output stays in place.
 - Protected folders (`src`, `pages`, `components`, `server`, `public`, `node_modules`, `.git`, `fixtures`) can never be the output target.
 - Output paths must stay inside the project. Symlinked output directories are refused.
@@ -104,18 +104,22 @@ Exported from `@ai.all/ds` (`src/index.mjs`):
 - `defineConfig`, `loadConfig`, `resolveConfig`, `validateConfig`, `DEFAULT_CONFIG`
 - `build(projectRoot, config)`, `generate(projectRoot, config)`, `verify(outputDir, options)`
 - `analyze`, `analyzeOutput`, `formatReport`, `optimizeOutput(outputDir, optimization)`
-- `buildAstro`, `buildNuxt`, `runGenerator`, `doctor`, `applyProductionDefaults`
+- `buildAstro`, `buildNuxt`, `buildVueSsg`, `buildStaticHtml`, `runGenerator`, `doctor`, `applyProductionDefaults`
+- `writeManifest`, `checkManifest`, `MANIFEST_NAME`, `MANIFEST_SCHEMA_VERSION`
+- `createCache`, `writeDeployFiles`, `DEPLOY_PROFILES`, `createPreviewServer`, `resolveRequest`
+- `resolveOutputDirectory`, `resolvePlannedOutputDirectory`, `normalizeBasePath`
 - `DSBuildError`, and the Nuxt module at `@ai.all/ds/nuxt`
 
-`buildVueSsg` is not yet exported from the index. It is used by the CLI and `build`/`generate` in the API.
+TypeScript declarations ship in `src/index.d.ts`.
 
 ## 6. Limits (what DS does not do)
 
 - No SPA fallback as prerender. Vite SPA builds are not supported as a static mode.
 - No runtime API, auth or server routes are mocked.
 - No Tailwind removal and no replacement of the project's own bundler.
-- Class renaming works only in `astro-ssg`.
-- Local-name shortening to 1–2 characters is implemented for ES modules (`assets.shortenModuleNames`). Class-name shortening outside Astro and shortening of classic scripts are designed (docs/MINIFY.md) but not implemented.
+- Class renaming (`mangle`) is experimental and off by default. It works in every mode that writes HTML pages, not in `nuxt-build`. Outside Astro, pages that load JavaScript keep their classes unless `mangle.scriptedPages` is `analyze`.
+- Local-name shortening to 1–2 characters is implemented for ES modules only (`assets.shortenModuleNames`). Classic scripts are never renamed.
+- Keyframe names and CSS custom properties are never renamed.
 - Node: 20.19 or newer (`engines`). Unit tests pass on Node 20.20.2, 22.23.5 and 24.23.0.
 
 ## Output manifest

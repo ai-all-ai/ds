@@ -29,7 +29,7 @@ DS does not:
 Run these in your project folder.
 
 ```sh
-npm install -D @ai.all/ds@next
+npm install -D @ai.all/ds
 npx ds init --mode astro-ssg     # pick your mode, see Step 1
 npx ds build                     # run the generator, then optimize
 npx ds preview                   # open the printed address in a browser

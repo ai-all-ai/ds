@@ -1,8 +1,54 @@
+# Shared Node.js, Nuxt and test-tool defaults
 node_modules/
-.output/
+
+# Build output and framework caches
 dist/
+build/
+out/
+.nuxt/
+.output/
+.nitro/
+.data/
+.cache/
+.vite/
+.vitest/
+.astro/
+*.tsbuildinfo
+
+# Test output
 coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Logs, local npm cache and package archives
+logs/
+*.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.npm/
+*.tgz
+/tmp/
+/temp/
+.tmp/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# Project-specific rules
 .idea/
-fixtures/**/dist/
-fixtures/**/.astro/
