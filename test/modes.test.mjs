@@ -13,18 +13,25 @@ import path from 'node:path';
 import { build, generate, DSBuildError } from '../src/api.mjs';
 import { DEFAULT_CONFIG, validateConfig } from '../src/config.mjs';
 
+// Removal retries: on Windows a folder a child process has just used stays locked for a moment (EBUSY).
+const removeTree = (dir) =>
+  rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+
 async function project(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ds-modes-'));
+  t.after(() => removeTree(root));
+  return root;
+}
+
+// Runs the test inside a fresh folder. The working directory goes back to the original before the folder is removed,
+// because Windows cannot remove the folder that is still the current directory.
+async function enterProject(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ds-modes-'));
   const originalCwd = process.cwd();
+  process.chdir(root);
   t.after(async () => {
-    // Windows cannot remove a folder that is the current directory (EBUSY), so leave it first.
     process.chdir(originalCwd);
-    await rm(root, {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-      retryDelay: 100,
-    });
+    await removeTree(root);
   });
   return root;
 }
@@ -121,18 +128,15 @@ test('static-html keeps the previous output when the source has no pages', async
 });
 
 test('vue-spa runs the command, requires index.html and is not accepted by generate', async (t) => {
-  const root = await project(t);
+  const root = await enterProject(t);
   const cfg = config('vue-spa');
   cfg.generator.command = WRITE_INDEX;
   cfg.generator.outputDir = 'dist';
-  const originalCwd = process.cwd();
-  process.chdir(root);
-  t.after(() => process.chdir(originalCwd));
   const result = await build(root, cfg);
   assert.ok(result.report);
   assert.ok(await exists(path.join(root, 'dist', 'ds-manifest.json')));
 
-  await rm(path.join(root, 'dist'), { recursive: true, force: true });
+  await removeTree(path.join(root, 'dist'));
   const broken = structuredClone(cfg);
   broken.generator.command = WRITE_ASSET_ONLY;
   await assert.rejects(build(root, broken), /no index\.html/);
@@ -148,10 +152,7 @@ test('vue-spa runs the command, requires index.html and is not accepted by gener
 });
 
 test('nuxt-build optimizes the asset folder and fails when nothing is produced', async (t) => {
-  const root = await project(t);
-  const originalCwd = process.cwd();
-  process.chdir(root);
-  t.after(() => process.chdir(originalCwd));
+  const root = await enterProject(t);
   const cfg = config('nuxt-build');
   cfg.generator.command = WRITE_ASSET_ONLY;
   const result = await build(root, cfg);
@@ -163,7 +164,7 @@ test('nuxt-build optimizes the asset folder and fails when nothing is produced',
       'function  hello ( ) {  return 1 }\nwindow.hello = hello;'.length,
   );
 
-  await rm(path.join(root, 'dist'), { recursive: true, force: true });
+  await removeTree(path.join(root, 'dist'));
   const empty = structuredClone(cfg);
   empty.generator.command = WRITE_NOTHING;
   await assert.rejects(build(root, empty), /no output/);

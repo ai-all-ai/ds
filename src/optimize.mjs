@@ -86,6 +86,8 @@ async function optimizeHtml(root, config) {
       output = await minifyHtml(output, {
         collapseWhitespace: true,
         conservativeCollapse: true,
+        // without this the minifier writes disabled="disabled": every boolean attribute would grow the page
+        collapseBooleanAttributes: true,
         removeComments: false,
         minifyCSS: false,
         minifyJS: false,

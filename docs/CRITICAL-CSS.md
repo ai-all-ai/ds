@@ -1,6 +1,6 @@
 # Critical CSS
 
-Critical CSS can reduce render-blocking work, but extracting too little causes unstyled content and extracting too much increases HTML size. The DS beta therefore leaves it off by default and requires exact generated HTML paths.
+Critical CSS can reduce render-blocking work, but extracting too little causes unstyled content and extracting too much increases HTML size. DS therefore leaves it off by default and requires exact generated HTML paths.
 
 ## Supported mode
 
@@ -25,7 +25,7 @@ The source stylesheet is preserved (`pruneSource: false`) so its content hash an
 
 ## Viewport-accurate extraction
 
-For CSS that must be measured at actual mobile and desktop viewport sizes, use a browser-rendered extractor such as `critical` with Playwright and configure multiple dimensions. That strategy has a browser installation/runtime cost and is not part of this beta. Do not treat Beasties document matching as equivalent.
+For CSS that must be measured at actual mobile and desktop viewport sizes, use a browser-rendered extractor such as `critical` with Playwright and configure multiple dimensions. That strategy has a browser installation/runtime cost and is not built into DS. Do not treat Beasties document matching as equivalent.
 
 ## Verification before enabling
 

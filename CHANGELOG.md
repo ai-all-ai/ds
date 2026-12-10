@@ -4,6 +4,18 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
+### Changed
+
+- Remove npm `next` badges from ecosystem documentation.
+- `docs/REFERENCE.md`: class renaming limits per mode, the full exported API list, `ds init --mode`, TypeScript declarations.
+
+### Fixed
+
+- HTML minification writes boolean attributes short (`checked`, `disabled`), so a minified page is never larger than the source.
+- Windows: the `vue-spa` and `nuxt-build` tests leave their folder before removing it and retry removal, so `EBUSY` no longer fails them.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

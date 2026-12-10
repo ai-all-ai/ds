@@ -85,3 +85,18 @@ test('existing HTML sidecars are refreshed when the source HTML changes', async 
     html,
   );
 });
+
+test('HTML minification keeps boolean attributes short and never grows the page', async (t) => {
+  const root = await temporaryOutput(t);
+  const page =
+    '<!doctype html>\n<html><head>\n  <link rel="stylesheet" href="/assets/site.css" disabled>\n</head>\n<body>\n  <input checked type="checkbox">\n  <button disabled>Go</button>\n</body></html>\n';
+  await writeFile(path.join(root, 'index.html'), page);
+  const config = structuredClone(DEFAULT_CONFIG.optimization);
+  config.html.minify = true;
+
+  await optimizeOutput(root, config);
+  const html = await readFile(path.join(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /="(?:disabled|checked)"/);
+  assert.match(html, /<input checked type="checkbox">/);
+  assert.ok(Buffer.byteLength(html) < Buffer.byteLength(page));
+});

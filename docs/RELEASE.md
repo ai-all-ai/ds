@@ -19,4 +19,4 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/publish.yml`, the workflow shared
 5. Push the tag only with the maintainer's explicit approval; the workflow publishes it.
 6. Confirm `npm view @ai.all/ds@VERSION version dist.tarball` and install the published package in a clean fixture.
 
-Do not publish the beta under `latest`, and do not describe it as a stable API. A stable release requires a separate compatibility review and explicit maintainer approval.
+Publish stable releases to `latest` and pre-releases (`-beta.N`) to `next`, only with maintainer approval.

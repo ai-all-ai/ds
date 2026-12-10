@@ -39,7 +39,7 @@ The framework's explicit `client:*` directives decide island hydration.
 ## In a Nuxt site
 
 ```bash
-npm install --save-dev @ai.all/ds@next
+npm install --save-dev @ai.all/ds
 npx ds init
 ```
 

@@ -1,6 +1,6 @@
 # DS — Agent Rules
 
-> DS is an experimental static-output optimization engine in the AI.ALL ecosystem. Read this file before changing code or documentation.
+> DS is the static-output optimization engine in the AI.ALL ecosystem. Read this file before changing code or documentation.
 
 ## Product boundary
 
@@ -9,7 +9,7 @@
 - Standalone `.css` and `.js` files may be minified (`optimization.assets.minifyCss` and `minifyJs`, off by default). Never change file names, skip files that reference a source map, keep JavaScript identifiers intact, and leave the option off when hashes or integrity attributes are checked.
 - Critical CSS is opt-in and must target explicit generated HTML paths. Preserve the source stylesheet and test the rendered result.
 - Beasties matches selectors against the generated document; it does not measure a browser viewport. Do not describe this mode as viewport-accurate above-the-fold extraction.
-- The package is a beta. Do not claim a stable API or publish without maintainer approval.
+- Follow semantic versioning for public CLI, Node API, and configuration changes, and do not publish without maintainer approval.
 
 ## Engineering rules
 
