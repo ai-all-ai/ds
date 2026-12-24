@@ -15,12 +15,12 @@ npm test             # every test file
 npm run verify       # formatting, tests and npm pack --dry-run
 ```
 
-The package supports Node 20.19+. CI runs `npm run verify` on Node 20.19, 22 and 24 (`.github/workflows/ci.yml`).
+The package supports Node 20.19+. CI runs the same checks on Linux with Node 20, 22 and 24 and on Windows with Node 22 (`.github/workflows/ci.yml`).
 
 ## Rules
 
 - Every option is validated before any file is written, and errors are actionable and non-zero.
-- Post-processing is opt-in where it can change rendering (HTML minification, critical CSS). Hashed JavaScript and CSS are never rewritten.
+- Post-processing is opt-in where it can change rendering (HTML minification, critical CSS). Minifying standalone JavaScript and CSS is off by default, and file names never change.
 - Generator commands run as argument arrays, never through a shell.
 - Every document is in English.
 - A user-visible change needs a test and a line in `CHANGELOG.md` under `Unreleased`.
@@ -28,4 +28,4 @@ The package supports Node 20.19+. CI runs `npm run verify` on Node 20.19, 22 and
 
 ## Release
 
-See [docs/RELEASE.md](docs/RELEASE.md). Pre-releases publish to npm `next`.
+See [docs/RELEASE.md](docs/RELEASE.md). Final versions publish to npm `latest`, pre-releases to `next`.

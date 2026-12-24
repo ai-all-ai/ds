@@ -25,9 +25,18 @@ async function findPackageRoot(projectRoot, expectedName) {
   throw new Error(`Could not locate ${expectedName} package metadata.`);
 }
 
+const expectedOutput = '.output/public';
+
+// path.normalize returns backslashes on Windows, so compare in POSIX form.
+export function isNuxtOutput(outputDir) {
+  return (
+    path.posix.normalize(outputDir.replaceAll('\\', '/')).replace(/\/$/, '') ===
+    expectedOutput
+  );
+}
+
 export async function buildNuxt(projectRoot, outputDir, optimization, mangle) {
-  const expectedOutput = '.output/public';
-  if (path.normalize(outputDir) !== expectedOutput) {
+  if (!isNuxtOutput(outputDir)) {
     throw new Error(
       `Nuxt mode expects generator.outputDir to be ${expectedOutput}.`,
     );

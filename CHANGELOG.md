@@ -4,11 +4,41 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- `ds verify` also checks `srcset`, `imagesrcset`, `poster`, `<video>` and `<audio>`, and lists every broken link in the text output. A build that passed before can now report a missing responsive image.
+- `ds preview` sends the right `Content-Type` for `.wasm`, `.pdf`, `.mp4`, `.webm` and `.mp3`.
+
+### Changed
+
+- Compression runs in parallel and the size report reuses its result. On 495 files in a 4-core container, `ds optimize` took 5.5 s instead of 40 s with byte-identical sidecar totals.
+- `ds --help` lists `verify` and `clean`.
+- acorn 8.19.2 and postcss 8.5.35.
+- CI uses `actions/setup-node@v7`, like the release workflow.
+
+### Fixed
+
+- Deploy profile `apache`: the generated `.htaccess` contained `<LocationMatch>`, which Apache does not allow there, so every request was answered with 500. Precompressed files are also no longer compressed a second time by `mod_deflate`.
+- Deploy profiles `netlify` and `cloudflare-pages`: hashed files matched two `Cache-Control` rules, which Cloudflare joins into conflicting values. Each file now gets one value.
+- Deploy profile `nginx`: precompressed responses carry `Vary: Accept-Encoding`, and dots in folder names are escaped.
+- Release workflow: a failed `npm publish` now fails the run instead of continuing to the GitHub Release and the Homebrew tap.
+- `ds verify` resolves relative URLs from the folder of the page. Before, `pic.png` on `/about/` was looked up in the site root, which reported working links and missed broken ones.
+- `ds verify --hashes --json` prints JSON only.
+- `ds preview` no longer stops when a request target is malformed, such as `//`.
+- `nuxt-ssg` works on Windows: the `.output/public` check compared a path with backslashes and always failed.
+- With compression switched off, `.gz` and `.br` files written by the framework are rewritten when DS changed the CSS, JavaScript or HTML file next to them, instead of serving old content.
+
+### Documentation
+
+- README, RELEASE, INTEGRATION, SECURITY and CONTRIBUTING describe the stable 1.x package instead of a pre-release. The guide explains what `ds verify --strict` really does.
+
 ## [1.0.1] - 2026-12-10
 
 ### Changed
 
-- Remove npm `next` badges from ecosystem documentation.
+- Remove npm `next` badges and make GitHub release badges stable-only in ecosystem documentation.
 - `docs/REFERENCE.md`: class renaming limits per mode, the full exported API list, `ds init --mode`, TypeScript declarations.
 
 ### Fixed

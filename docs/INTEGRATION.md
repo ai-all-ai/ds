@@ -138,4 +138,4 @@ console.log(formatReport(result.report, config.generator.outputDir));
 
 ## Versions
 
-DS is a pre-release on npm `next`. Consumers pin a caret range of the DS version they tested and update DS before DS7 and UI, so the ecosystem moves in the order DS, AI.ALL, UI, DS7.
+DS is stable on npm `latest` and follows semantic versioning. Consumers pin a caret range of the DS version they tested and update DS before DS7 and UI, so the ecosystem moves in the order DS, AI.ALL, UI, DS7.

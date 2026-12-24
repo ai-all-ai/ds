@@ -23,6 +23,11 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.map': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
 };
 
 // Sidecars are served only when the client asks for them through Accept-Encoding.
@@ -106,12 +111,19 @@ export function createPreviewServer(outputDir, options = {}) {
       });
     }
   }
-  return http.createServer(async (req, res) => {
+  async function handle(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       send(res, 405, 'Method Not Allowed', { Allow: 'GET, HEAD' });
       return;
     }
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (!req.url?.startsWith('/')) {
+      send(res, 400, 'Bad Request', {
+        'Content-Type': 'text/plain; charset=utf-8',
+      });
+      return;
+    }
+    // Not new URL(req.url, base): it reads "//" as a host and throws.
+    const url = new URL(`http://localhost${req.url}`);
     let pathname = url.pathname;
     if (basePath) {
       if (pathname === '/' || pathname === basePath) {
@@ -133,12 +145,23 @@ export function createPreviewServer(outputDir, options = {}) {
     const picked = await pickEncodedFile(file, acceptEncoding);
     const body = await fs.readFile(picked.file);
     const headers = {
-      'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+      'Content-Type':
+        TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
       'Content-Length': body.length,
       'Cache-Control': 'no-cache',
       Vary: 'Accept-Encoding',
     };
     if (picked.encoding) headers['Content-Encoding'] = picked.encoding;
     send(res, 200, req.method === 'HEAD' ? undefined : body, headers);
+  }
+  return http.createServer((req, res) => {
+    // For example a file that disappears during a rebuild: answer 500 and keep serving.
+    handle(req, res).catch(() => {
+      if (res.headersSent) res.destroy();
+      else
+        send(res, 500, 'Internal Server Error', {
+          'Content-Type': 'text/plain; charset=utf-8',
+        });
+    });
   });
 }

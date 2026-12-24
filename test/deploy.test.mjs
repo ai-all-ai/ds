@@ -34,24 +34,25 @@ test('profiles are listed and a null profile writes nothing', async (t) => {
   assert.deepEqual(await writeDeployFiles(dir, { profile: null }), []);
 });
 
-test('netlify and cloudflare-pages write _headers with revalidate and immutable rules', async (t) => {
-  for (const profile of ['netlify', 'cloudflare-pages']) {
+test('netlify writes only the immutable rules, cloudflare-pages detaches the broad rule', async (t) => {
+  const headers = async (profile) => {
     const dir = await out(t);
     assert.deepEqual(
-      await writeDeployFiles(dir, { profile, immutablePaths: IMMUTABLE }),
+      await writeDeployFiles(dir, { profile, immutablePaths: ['_astro/'] }),
       ['_headers'],
     );
     const text = await readFile(path.join(dir, '_headers'), 'utf8');
-    assert.match(
-      text,
-      /^\/\*\n {2}Cache-Control: public, max-age=0, must-revalidate/,
-    );
-    assert.match(
-      text,
-      /\/_astro\/\*\n {2}Cache-Control: public, max-age=31536000, immutable/,
-    );
-    assert.match(text, /\/assets\/\*/);
-  }
+    return text.split('\n').filter((line) => line && !line.startsWith('#'));
+  };
+  const immutable = '  Cache-Control: public, max-age=31536000, immutable';
+  assert.deepEqual(await headers('netlify'), ['/_astro/*', immutable]);
+  assert.deepEqual(await headers('cloudflare-pages'), [
+    '/*',
+    '  Cache-Control: public, max-age=0, must-revalidate',
+    '/_astro/*',
+    '  ! Cache-Control',
+    immutable,
+  ]);
 });
 
 test('github-pages writes .nojekyll and vercel writes valid vercel.json', async (t) => {
@@ -100,7 +101,7 @@ test('apache file serves sidecars with the right type and encoding', async (t) =
     text,
     /<FilesMatch "\\\.css\\\.br\$">\n {4}ForceType text\/css\n {4}Header set Content-Encoding br/,
   );
-  assert.match(text, /<LocationMatch "\^\/_astro\/">/);
+  assert.match(text, /<If "%\{REQUEST_URI\} =~ m#\/_astro\/#">/);
 });
 
 test('immutable paths are normalized and unsafe values are rejected', () => {
@@ -129,4 +130,18 @@ test('config accepts profiles and rejects unknown ones; optimize reports deployF
     await readFile(path.join(dir, 'ds-manifest.json'), 'utf8'),
   );
   assert.ok(manifest.files['nginx.ds.conf']);
+});
+
+test('apache profile uses only directives that .htaccess allows', async (t) => {
+  const dir = await out(t);
+  await writeDeployFiles(dir, {
+    profile: 'apache',
+    immutablePaths: ['_astro/', 'v1.2/'],
+  });
+  const text = await readFile(path.join(dir, '.htaccess'), 'utf8');
+  // Apache answers every request with 500 when .htaccess contains one of these.
+  assert.doesNotMatch(text, /<(?:Location|Directory|VirtualHost)/);
+  assert.match(text, /<If "%\{REQUEST_URI\} =~ m#\/_astro\/#">/);
+  assert.match(text, /m#\/v1\\\.2\/#/);
+  assert.match(text, /SetEnvIf Request_URI .* no-gzip no-brotli/);
 });
