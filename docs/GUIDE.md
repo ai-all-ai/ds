@@ -83,7 +83,7 @@ A site built by Astro or Nuxt is usually already minified. DS minification mostl
 | `optimization.budgets.javascriptGzipKb` / `cssGzipKb` | `null` (no limit) | Fails the build when the total gzip size is over the number (KiB) and keeps the previous output | You want CI to catch size growth |
 | `optimization.manifest` | on | Writes `ds-manifest.json` | Leave on if you use `ds verify --hashes`; switch off if you do not want the extra file in the output |
 | `ds verify --hashes` | command flag | Reports changed, missing and unlisted files compared with the manifest | Before uploading, or in CI |
-| `ds verify --strict` | command flag | Treats warnings as errors | In CI |
+| `ds verify --strict` | command flag | Also rejects links to `localhost` and `127.0.0.1` | In CI |
 | `ds verify --base /path` | command flag | Checks output served from a subpath | Your site lives under a subpath (for example Astro `base`) |
 
 ### Hosting
@@ -93,7 +93,7 @@ A site built by Astro or Nuxt is usually already minified. DS minification mostl
 | `optimization.deploy.profile` | `null` | Writes the hosting files for one provider: `_headers` (Netlify, Cloudflare Pages), `vercel.json`, `nginx.ds.conf`, `.htaccess`, `.nojekyll` (GitHub Pages) | You host on that provider and want caching and compression headers set for you |
 | `optimization.deploy.immutablePaths` | `["_astro/", "_nuxt/", "assets/"]` | Folders whose files are cached for a year | Your hashed files live in other folders |
 
-The hosting files follow each provider's documented format. They are not tested against the providers themselves, so check the headers after your first deploy (for example in your browser's network panel).
+The hosting files follow each provider's documented format. The `nginx` and `apache` files are tested on real servers; the others are not tested against the providers, so check the headers after your first deploy (for example in your browser's network panel).
 
 ### Routes and speed of rebuilds
 
@@ -194,7 +194,7 @@ Run `npx ds build && npx ds verify --strict --hashes` in your pipeline.
 
 1. `npx ds analyze` prints sizes per file.
 2. `npx ds preview` serves the output locally. Click through the pages, including interactive parts.
-3. `npx ds verify` checks the output; add `--hashes` to compare with the manifest and `--strict` to fail on warnings.
+3. `npx ds verify` checks the output; add `--hashes` to compare with the manifest and `--strict` to reject localhost URLs.
 4. If something looks wrong, switch the last option you enabled back off and build again. `npx ds clean` removes the output folder DS manages.
 
 ## Troubleshooting

@@ -116,3 +116,25 @@ test('server with a base path serves the site under the prefix only', async (t) 
   const missing = await fetch(`${base}/docs/nope`);
   assert.equal(missing.status, 404);
 });
+
+test('preview answers a malformed request target and keeps serving', async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'ds-preview-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(path.join(dir, 'index.html'), '<h1>home</h1>');
+  const server = createPreviewServer(dir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const status = (target) =>
+    new Promise((resolve, reject) => {
+      http
+        .get({ port, host: '127.0.0.1', path: target, agent: false }, (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        })
+        .on('error', reject);
+    });
+  assert.equal(await status('//'), 200);
+  assert.equal(await status('http://[bad'), 400);
+  assert.equal(await status('/'), 200);
+});

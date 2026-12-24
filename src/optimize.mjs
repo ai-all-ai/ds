@@ -8,19 +8,28 @@ import {
 } from 'esbuild';
 import { cacheKey, createCache } from './cache.mjs';
 import { minify as minifyHtml } from 'html-minifier-terser';
-import { listFiles, relativePosix, isCompressible } from './files.mjs';
-import { analyzeOutput } from './report.mjs';
+import {
+  listFiles,
+  relativePosix,
+  isCompressible,
+  mapLimit,
+} from './files.mjs';
+import { COMPRESSION_CONCURRENCY, measureOutput } from './report.mjs';
 import { writeManifest } from './manifest.mjs';
 import { writeDeployFiles } from './deploy.mjs';
 import { promisify } from 'node:util';
 import {
   brotliCompress as brotliCompressCallback,
+  brotliDecompress as brotliDecompressCallback,
   constants as zlibConstants,
+  gunzip as gunzipCallback,
   gzip as gzipCallback,
 } from 'node:zlib';
 
 const gzip = promisify(gzipCallback);
+const gunzip = promisify(gunzipCallback);
 const brotliCompress = promisify(brotliCompressCallback);
+const brotliDecompress = promisify(brotliDecompressCallback);
 
 async function writeAtomic(file, contents) {
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -170,54 +179,72 @@ export async function minifyAssets(root, assets, cache) {
   return result;
 }
 
-async function writeCompressionSidecars(
-  root,
-  files,
-  changedFiles,
-  compression,
-  cache,
-) {
-  let gzipCount = 0;
-  let brotliCount = 0;
-
-  for (const file of files) {
-    if (!isCompressible(file)) continue;
-    const shouldRefresh = changedFiles.has(file);
-    const gzipPath = `${file}.gz`;
-    const brotliPath = `${file}.br`;
-    const writeGzip =
-      compression.gzip || (shouldRefresh && (await exists(gzipPath)));
-    const writeBrotli =
-      compression.brotli || (shouldRefresh && (await exists(brotliPath)));
-    if (!writeGzip && !writeBrotli) continue;
-
-    const contents = await fs.readFile(file);
-    if (writeGzip) {
-      const key = cache ? cacheKey('gzip', 9, contents) : null;
-      let compressed = key ? await cache.get(key) : null;
-      if (!compressed) {
-        compressed = await gzip(contents, {
-          level: zlibConstants.Z_BEST_COMPRESSION,
-        });
-        if (key) await cache.set(key, compressed);
-      }
-      await writeAtomic(gzipPath, compressed);
-      gzipCount += 1;
-    }
-    if (writeBrotli) {
-      const key = cache ? cacheKey('brotli', 11, contents) : null;
-      let compressed = key ? await cache.get(key) : null;
-      if (!compressed) {
-        compressed = await brotliCompress(contents, {
-          params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
-        });
-        if (key) await cache.set(key, compressed);
-      }
-      await writeAtomic(brotliPath, compressed);
-      brotliCount += 1;
-    }
+// True when a sidecar exists and does not unpack to the current contents of its file. Class
+// mangling, minification or critical CSS may have changed the file after it was compressed.
+async function isStaleSidecar(sidecar, contents, decompress) {
+  if (!(await exists(sidecar))) return false;
+  try {
+    return !contents.equals(await decompress(await fs.readFile(sidecar)));
+  } catch {
+    return true;
   }
-  return { gzipCount, brotliCount };
+}
+
+const SIDECARS = [
+  {
+    name: 'gzip',
+    extension: '.gz',
+    level: 9,
+    compress: (contents) =>
+      gzip(contents, { level: zlibConstants.Z_BEST_COMPRESSION }),
+    decompress: gunzip,
+  },
+  {
+    name: 'brotli',
+    extension: '.br',
+    level: 11,
+    compress: (contents) =>
+      brotliCompress(contents, {
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
+      }),
+    decompress: brotliDecompress,
+  },
+];
+
+// Writes the enabled sidecars. With an algorithm switched off, only a stale sidecar that is
+// already there is rewritten. Returns the compressed sizes so the report does not repeat the work.
+async function writeCompressionSidecars(files, compression, cache) {
+  const counts = { gzip: 0, brotli: 0 };
+  const sizes = new Map();
+  await mapLimit(
+    files.filter(isCompressible),
+    COMPRESSION_CONCURRENCY,
+    async (file) => {
+      const contents = await fs.readFile(file);
+      const size = {};
+      for (const sidecar of SIDECARS) {
+        const target = `${file}${sidecar.extension}`;
+        if (
+          !compression[sidecar.name] &&
+          !(await isStaleSidecar(target, contents, sidecar.decompress))
+        )
+          continue;
+        const key = cache
+          ? cacheKey(sidecar.name, sidecar.level, contents)
+          : null;
+        let compressed = key ? await cache.get(key) : null;
+        if (!compressed) {
+          compressed = await sidecar.compress(contents);
+          if (key) await cache.set(key, compressed);
+        }
+        await writeAtomic(target, compressed);
+        counts[sidecar.name] += 1;
+        size[sidecar.name] = compressed.byteLength;
+      }
+      sizes.set(file, size);
+    },
+  );
+  return { gzipCount: counts.gzip, brotliCount: counts.brotli, sizes };
 }
 
 // Budgets are total gzip sizes per file group across the whole output, in KiB.
@@ -251,14 +278,12 @@ export async function optimizeOutput(outputDir, optimization, context = {}) {
   );
   const files = await listFiles(outputDir);
   const compressed = await writeCompressionSidecars(
-    outputDir,
     files.filter((file) => !file.endsWith('.gz') && !file.endsWith('.br')),
-    changedFiles,
     optimization.compression,
     cache,
   );
   const deployFiles = await writeDeployFiles(outputDir, optimization.deploy);
-  const report = await analyzeOutput(outputDir);
+  const report = await measureOutput(outputDir, compressed.sizes);
   const violations = checkBudgets(report, optimization.budgets);
   if (violations.length > 0) {
     throw new Error(`Performance budget exceeded: ${violations.join('; ')}.`);

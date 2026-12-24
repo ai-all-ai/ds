@@ -1,6 +1,21 @@
 # Verification results
 
-Last run: 2026-12-09.
+Last run: 2026-12-24 for version 1.1.0 (first table). The second table holds the browser and framework checks of 2026-12-09, which were not repeated.
+
+## Version 1.1.0
+
+| Area | Setup | Result |
+| --- | --- | --- |
+| Unit tests | Linux container, Node 20.20.2, 22.24.0 and 24.24.0 | 108 of 108 pass on each |
+| Astro with Vue islands | Tarball from `npm pack` installed into `fixtures/astro-islands` (Astro 5.18.2) | `ds generate` exits 0 with 4 pages and 6 islands; `ds verify --strict --hashes` checks 25 files with 0 issues |
+| Nuxt static generation | Same tarball in a new Nuxt 4.7.1 project with two pages and the DS module, `ds init --mode nuxt-ssg` | `ds generate` exits 0; `ds verify --strict --hashes` checks 46 files with 0 issues |
+| Deploy profile `apache` | Apache 2.4.58, `AllowOverride All`, 8 URLs with no encoding, gzip and Brotli | Pages and files answer 200 (a folder without a slash redirects, an unknown path answers 404) with the expected type, encoding, `Vary` and cache headers |
+| Deploy profile `nginx` | nginx 1.24.0, the same 8 URLs with no encoding and gzip; `brotli_static` not tested | Same result; a folder without a slash answers 200 |
+| Compression speed | 495 JavaScript, CSS and JSON files, 4 cores, 1.0.1 against 1.1.0 | 40 s and 5.5 s; equal Brotli totals |
+
+Not run for 1.1.0: a browser, Windows and macOS (the CI workflow covers Windows), and the hosted providers.
+
+## Checks of 2026-12-09
 
 Environments:
 - Unit tests: 96 tests in `test/`. Node 20.20.2 and 24.23.0 (cloud container) ran the suite before the two Nuxt module tests were added; macOS ran all 96 on Node 24.22.2.
@@ -31,6 +46,6 @@ Limits of this verification:
 - Fixtures are small. Measured gains from critical CSS and minification on large pages are not established.
 - Nuxt 4.2.2 with the current nitropack fails to prerender `/` in the test project (an unstorage "Invalid key" error). Nuxt 4.7.1 prerenders the same project without errors.
 - The `vue-spa` and `nuxt-build` modes run your command and check its output; no framework project was built with them here.
-- Deploy profiles write files in each provider's documented format; none of them was run on the provider.
+- The `netlify`, `cloudflare-pages`, `github-pages` and `vercel` profiles write files in the documented format; none of them was run on the provider.
 - Module name shortening (`assets.shortenModuleNames`) is covered by unit tests only; the browser comparison described in docs/MINIFY.md has not been run for it.
 - Not covered: a site with a large production stylesheet, JavaScript-disabled checks for Nuxt output, hybrid and SSR projects beyond the diagnostics, and class renaming across a whole site.

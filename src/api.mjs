@@ -140,6 +140,36 @@ export async function generate(projectRoot, config) {
 
 export const analyze = analyzeOutput;
 
+const VERIFIED_ELEMENTS = new Set([
+  'a',
+  'audio',
+  'img',
+  'link',
+  'script',
+  'source',
+  'video',
+]);
+
+// URLs of a srcset value. As in the HTML standard, a URL ends at whitespace and may contain commas.
+function srcsetUrls(value) {
+  const urls = [];
+  let rest = value;
+  while ((rest = rest.replace(/^[\s,]+/, ''))) {
+    const [url] = rest.match(/^\S+/);
+    urls.push(url.replace(/,+$/, ''));
+    rest = rest.slice(url.length);
+    if (!url.endsWith(',')) rest = rest.replace(/^[^,]*/, '');
+  }
+  return urls;
+}
+
+function referencedUrls({ name, attribs }) {
+  if (name === 'a') return [attribs.href];
+  if (name === 'link')
+    return [attribs.href, ...srcsetUrls(attribs.imagesrcset ?? '')];
+  return [attribs.src, attribs.poster, ...srcsetUrls(attribs.srcset ?? '')];
+}
+
 export async function verify(outputDir, options = {}) {
   const root = await fs.realpath(outputDir);
   const files = await listFiles(root);
@@ -147,20 +177,22 @@ export async function verify(outputDir, options = {}) {
   const errors = [];
   const basePath = normalizeBasePath(options.basePath);
   for (const file of files.filter((entry) => /\.html?$/i.test(entry))) {
+    const currentFile = relativePosix(root, file);
     const source = await fs.readFile(file, 'utf8');
     const document = parseDocument(source);
     const elements = DomUtils.findAll(
-      (node) => ['a', 'img', 'script', 'source', 'link'].includes(node.name),
+      (node) => VERIFIED_ELEMENTS.has(node.name),
       document.children,
     );
-    for (const { name, attribs } of elements) {
-      const value =
-        name === 'link' || name === 'a' ? attribs.href : attribs.src;
+    for (const value of elements.flatMap(referencedUrls)) {
       if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value)) continue;
       let pathname;
       try {
         pathname = decodeURIComponent(
-          new URL(value, 'https://ds.invalid').pathname,
+          new URL(
+            value,
+            `https://ds.invalid${basePath}/${encodeURI(currentFile)}`,
+          ).pathname,
         );
       } catch {
         errors.push({
@@ -178,9 +210,8 @@ export async function verify(outputDir, options = {}) {
         });
         continue;
       }
-      const currentFile = relativePosix(root, file);
       let rootRelative = pathname;
-      if (pathname.startsWith('/') && basePath) {
+      if (basePath) {
         if (pathname === basePath || pathname.startsWith(`${basePath}/`)) {
           rootRelative = pathname.slice(basePath.length);
         } else {
@@ -192,11 +223,7 @@ export async function verify(outputDir, options = {}) {
           continue;
         }
       }
-      const candidate = path.posix.normalize(
-        rootRelative.startsWith('/')
-          ? rootRelative.slice(1)
-          : path.posix.join(path.posix.dirname(currentFile), rootRelative),
-      );
+      const candidate = path.posix.normalize(rootRelative.slice(1));
       const normalized = candidate === '.' ? '' : candidate.replace(/\/$/, '');
       const routeCandidates = [
         normalized || 'index.html',

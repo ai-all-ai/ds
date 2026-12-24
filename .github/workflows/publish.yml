@@ -90,6 +90,8 @@ jobs:
 
       - name: Publish with provenance
         if: steps.published.outputs.skip != 'true'
+        # `shell: bash` turns on pipefail. The default shell does not, and then `npm publish | tee` hides a failed publish.
+        shell: bash
         run: |
           package="$(node -p "require('./package.json').name")"
           version="${GITHUB_REF_NAME#v}"
@@ -128,6 +130,7 @@ jobs:
           ref: ${{ github.ref }}
 
       - name: Extract release notes from CHANGELOG.md
+        shell: bash
         run: |
           version="${TAG#v}"
           awk -v v="$version" '

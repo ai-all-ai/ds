@@ -67,7 +67,7 @@
 
 Class mangling is experimental. It works for `astro-ssg`, `nuxt-ssg`, `vue-ssg`, `static-html`, `vue-spa` and `custom`. `advanced` and `aggressive` rewrite only classes proven private through the configured `privatePrefixes`, the generated HTML, the CSS AST (inline styles, and external stylesheets when `mangle.externalCss` is on) and JavaScript AST checks. Classes on hydrated pages (Astro islands, or any page with JavaScript outside Astro unless `scriptedPages` is `analyze`), referenced by static selectors or touched by unresolved dynamic code are preserved. The audit report exposes the proposed mapping through the build API; it does not rewrite class names. DS does not yet rename keyframes, custom properties, IDs, or source components. Keep `mode: "safe"` until visual and hydration checks pass for the project's routes.
 
-Compressible files: `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.cjs`, `.json`, `.map`, `.svg`, `.txt`, `.wasm`, `.webmanifest`, `.xml`. Gzip uses level 9, Brotli quality 11. When a compressor is switched off, existing sidecars of an HTML file that DS changed are still refreshed, so no stale `.gz` or `.br` is left behind.
+Compressible files: `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.cjs`, `.json`, `.map`, `.svg`, `.txt`, `.wasm`, `.webmanifest`, `.xml`. Gzip uses level 9, Brotli quality 11. When a compressor is switched off, DS creates no new sidecars, but it rewrites an existing `.gz` or `.br` that no longer matches its file, for example one written by the framework before DS minified the file.
 
 ## What HTML minification changes
 

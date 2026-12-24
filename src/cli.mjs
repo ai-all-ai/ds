@@ -50,10 +50,12 @@ Usage:
 Commands:
   init       Create ds.config.json (optionally for one mode) without overwriting existing files
   doctor     Inspect the project runtime and configured generator
-  build      Run the configured generator or Astro adapter
-  generate   Generate Astro static pages, then optimize output
+  build      Run the configured generator or framework adapter, then optimize output
+  generate   Same as build, for the static modes only
   optimize   Optimize an existing static output directory
   analyze    Report raw, gzip and Brotli sizes for the output
+  verify     Check local links and assets, and file hashes with --hashes
+  clean      Remove the configured output directory
   preview    Serve the output on localhost with clean URLs, 404.html and precompressed files
 
 Critical CSS and HTML minification are opt-in. See README.md for configuration.`;
@@ -505,7 +507,11 @@ export async function main(args) {
         basePath: options.base,
         hashes: options.hashes,
       });
-      if (report.hashes) {
+      if (!options.json) {
+        for (const { file, value, reason } of report.errors)
+          console.log(`${file}: ${reason}${value ? `: ${value}` : ''}`);
+      }
+      if (report.hashes && !options.json) {
         const { hashes } = report;
         if (hashes.manifestMissing)
           console.log(
