@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { exists } from './files.mjs';
 
 // Static-output compatibility checks. Errors mean the project cannot produce
 // HTML per route; warnings mean some routes or server features will not be in
@@ -14,16 +15,6 @@ async function readFirst(root, names) {
     }
   }
   return null;
-}
-
-async function exists(file) {
-  try {
-    await fs.access(file);
-    return true;
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
 }
 
 // Remove the routeRules object so per-route ssr flags are not read as the

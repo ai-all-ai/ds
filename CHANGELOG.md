@@ -4,6 +4,23 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+### Changed
+
+- Repeated code is gone: one staged-output swap for the Astro, Vue and static HTML adapters, one set of compression settings, and the CLI builds through the Node API. Behaviour is the same.
+- GitHub Actions are pinned to exact commits in the CI and release workflows.
+- `docs/INTEGRATION.md`: only DS7 depends on DS, UI does not; the release order is AI.ALL, then UI and DS, then DS7.
+- The guide's "Maximum size reduction" recipe uses `mangle.mode` `advanced`; with `safe` no class was renamed.
+- Corrected what stays in place when a build fails, what critical CSS inlines, and which options are off by default.
+- README, CONTRIBUTING, SECURITY, RELEASE and the guides follow the documentation format shared by the AI.ALL packages. Commands that publish or delete carry a warning.
+- Each topic is described in one place: config keys in `docs/CONFIG.md`, commands and modes in `docs/REFERENCE.md`, exports in `docs/INTEGRATION.md`, errors in `docs/GUIDE.md`. The other pages link there.
+
+### Fixed
+
+- `vue-ssg` and `static-html` refuse `src`, `pages`, `components`, `server`, `node_modules` and `.git` as the output folder. Before, `generator.outputDir: "src"` replaced the folder and deleted the source files in it.
+- `ds doctor` prints compatibility findings as text instead of `[object Object]`.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
@@ -17,6 +34,7 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 - `ds --help` lists `verify` and `clean`.
 - acorn 8.19.2 and postcss 8.5.35.
 - CI uses `actions/setup-node@v7`, like the release workflow.
+- README, RELEASE, INTEGRATION, SECURITY and CONTRIBUTING describe the stable 1.x package instead of a pre-release. The guide explains what `ds verify --strict` really does.
 
 ### Fixed
 
@@ -29,10 +47,6 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 - `ds preview` no longer stops when a request target is malformed, such as `//`.
 - `nuxt-ssg` works on Windows: the `.output/public` check compared a path with backslashes and always failed.
 - With compression switched off, `.gz` and `.br` files written by the framework are rewritten when DS changed the CSS, JavaScript or HTML file next to them, instead of serving old content.
-
-### Documentation
-
-- README, RELEASE, INTEGRATION, SECURITY and CONTRIBUTING describe the stable 1.x package instead of a pre-release. The guide explains what `ds verify --strict` really does.
 
 ## [1.0.1] - 2026-12-10
 
@@ -85,9 +99,6 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 ### Changed
 
 - esbuild 0.28.2 (was 0.27.7); the minification tests and the Astro island browser check pass on it.
-
-### Documentation
-
 - `docs/INTEGRATION.md` maps each DS7 technology catalog ID that DS implements to its option and default.
 
 ### Fixed
@@ -116,7 +127,7 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 - Optional gzip and Brotli sidecars for compressible static assets.
 - A Node API at `@ai.all/ds` (config loading, generator run, optimization, size report) so DS7 and UI can reuse the pipeline without spawning the CLI.
 
-### Safety
+### Changed
 
 - Keep framework rendering and hashed JS/CSS optimization in the framework's build tool.
 - Keep HTML minification and critical CSS disabled or narrowly scoped until the generated output has been checked.

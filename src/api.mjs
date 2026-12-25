@@ -11,20 +11,21 @@ import {
   resolveCommandOutput,
 } from './modes.mjs';
 import {
-  DEFAULT_CONFIG,
   loadConfig,
   resolveOutputDirectory,
   validateConfig,
+  withDefaults,
 } from './config.mjs';
-import { listFiles, relativePosix } from './files.mjs';
+import { isHtml, listFiles, relativePosix } from './files.mjs';
 import { runGenerator } from './build.mjs';
 import { optimizeOutput } from './optimize.mjs';
 import { checkManifest } from './manifest.mjs';
 import { manglingRequested, mangleOutput } from './mangle/run.mjs';
 import { normalizeBasePath } from './base-path.mjs';
 
-export { normalizeBasePath };
 import { analyzeOutput } from './report.mjs';
+
+export { normalizeBasePath };
 
 export class DSBuildError extends Error {
   constructor(message, options) {
@@ -35,28 +36,7 @@ export class DSBuildError extends Error {
 }
 
 export function defineConfig(config) {
-  const merged = {
-    ...DEFAULT_CONFIG,
-    ...config,
-    generator: { ...DEFAULT_CONFIG.generator, ...config?.generator },
-    optimization: {
-      ...DEFAULT_CONFIG.optimization,
-      ...config?.optimization,
-      html: {
-        ...DEFAULT_CONFIG.optimization.html,
-        ...config?.optimization?.html,
-      },
-      criticalCss: {
-        ...DEFAULT_CONFIG.optimization.criticalCss,
-        ...config?.optimization?.criticalCss,
-      },
-      compression: {
-        ...DEFAULT_CONFIG.optimization.compression,
-        ...config?.optimization?.compression,
-      },
-    },
-  };
-  return validateConfig(merged);
+  return validateConfig(withDefaults(config));
 }
 
 export function resolveConfig(projectRoot, configFile) {
@@ -176,7 +156,7 @@ export async function verify(outputDir, options = {}) {
   const fileSet = new Set(files.map((file) => relativePosix(root, file)));
   const errors = [];
   const basePath = normalizeBasePath(options.basePath);
-  for (const file of files.filter((entry) => /\.html?$/i.test(entry))) {
+  for (const file of files.filter(isHtml)) {
     const currentFile = relativePosix(root, file);
     const source = await fs.readFile(file, 'utf8');
     const document = parseDocument(source);

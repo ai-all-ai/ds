@@ -1,10 +1,12 @@
-# Astro SSG with Vue islands
+# Astro with Vue islands
+
+This guide sets up an Astro site with DS and explains what happens to its islands. It is for Astro projects, with or without Vue components.
 
 Install Astro and its Vue integration in the consumer project. DS resolves the
 project's Astro installation and runs its native static build API.
 
-```sh
-npm install -D astro @astrojs/vue @ai.all/ds
+```bash
+npm install --save-dev astro @astrojs/vue @ai.all/ds
 npm install vue
 ```
 
@@ -23,7 +25,7 @@ export default defineConfig({ integrations: [vue()], output: 'static' });
 }
 ```
 
-Run `ds generate`. Astro owns pages, CSS compilation, hashed bundles and island
+Run `npx ds generate`. Astro owns pages, CSS compilation, hashed bundles and island
 hydration. DS applies its configured HTML processing and compression afterward.
 The API build result contains a per-page island manifest (component, renderer,
 strategy and options); the CLI summarizes it without adding tooling metadata to

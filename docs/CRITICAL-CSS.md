@@ -1,5 +1,7 @@
 # Critical CSS
 
+This guide explains how DS inlines the CSS of chosen pages, and how to check the result. It is for sites with a large stylesheet.
+
 Critical CSS can reduce render-blocking work, but extracting too little causes unstyled content and extracting too much increases HTML size. DS therefore leaves it off by default and requires exact generated HTML paths.
 
 ## Supported mode

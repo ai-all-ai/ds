@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -266,4 +266,27 @@ test('init --mode writes a starter config that validates for every mode', async 
   assert.match(bad.stderr, /Unknown mode "spa"/);
   const dry = run(cwd, ['init', '--mode', 'static-html', '--dry-run']);
   assert.match(dry.stdout, /"mode": "static-html"/);
+});
+
+test('doctor prints compatibility findings as text', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'ds-doctor-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const nuxt = path.join(root, 'node_modules', 'nuxt');
+  await mkdir(nuxt, { recursive: true });
+  await writeFile(path.join(root, 'package.json'), '{}');
+  await writeFile(
+    path.join(nuxt, 'package.json'),
+    JSON.stringify({ name: 'nuxt', version: '4.7.1', main: 'index.js' }),
+  );
+  await writeFile(path.join(nuxt, 'index.js'), '');
+  await writeFile(
+    path.join(root, 'nuxt.config.ts'),
+    'export default { ssr: false }',
+  );
+  const result = spawnSync(process.execPath, [cli, 'doctor', '--cwd', root], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^compatibility: error \(nuxt-ssg\): .*ssr/m);
+  assert.match(result.stdout, /^warnings: none$/m);
 });

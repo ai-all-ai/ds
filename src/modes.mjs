@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 // Modes whose output comes from the project's own generator command.
-export const COMMAND_MODES = ['custom', 'vue-spa', 'nuxt-build'];
+const COMMAND_MODES = ['vue-spa', 'nuxt-build', 'custom'];
 // Modes that produce an HTML file for every route and may be used with `ds generate`.
 export const STATIC_MODES = ['astro-ssg', 'nuxt-ssg', 'vue-ssg', 'static-html'];
 export const ALL_MODES = [...STATIC_MODES, ...COMMAND_MODES];

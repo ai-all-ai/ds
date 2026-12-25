@@ -1,15 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import {
-  brotliCompress as brotliCompressCallback,
-  constants as zlibConstants,
-  gzip as gzipCallback,
-} from 'node:zlib';
+import { COMPRESSION_CONCURRENCY, FORMATS, isSidecar } from './compress.mjs';
 import { isCompressible, listFiles, mapLimit } from './files.mjs';
-
-const gzip = promisify(gzipCallback);
-const brotliCompress = promisify(brotliCompressCallback);
 
 function groupFor(file) {
   switch (path.extname(file).toLowerCase()) {
@@ -31,9 +23,6 @@ function emptyGroup() {
   return { files: 0, rawBytes: 0, gzipBytes: 0, brotliBytes: 0 };
 }
 
-// Node compresses on the libuv thread pool, which has 4 threads by default.
-export const COMPRESSION_CONCURRENCY = 4;
-
 export function analyzeOutput(outputDir) {
   return measureOutput(outputDir);
 }
@@ -41,9 +30,7 @@ export function analyzeOutput(outputDir) {
 // knownSizes: file -> { gzip, brotli } sizes that were already computed for its current contents.
 export async function measureOutput(outputDir, knownSizes = new Map()) {
   const allFiles = await listFiles(outputDir);
-  const files = allFiles.filter(
-    (file) => !file.endsWith('.gz') && !file.endsWith('.br'),
-  );
+  const files = allFiles.filter((file) => !isSidecar(file));
   const report = {
     fileCount: files.length,
     totalRawBytes: 0,
@@ -67,17 +54,12 @@ export async function measureOutput(outputDir, knownSizes = new Map()) {
     if (!isCompressible(file)) return;
 
     const known = knownSizes.get(file);
-    const gzipBytes =
-      known?.gzip ??
-      (await gzip(contents, { level: zlibConstants.Z_BEST_COMPRESSION }))
-        .byteLength;
-    const brotliBytes =
-      known?.brotli ??
-      (
-        await brotliCompress(contents, {
-          params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
-        })
-      ).byteLength;
+    const [gzipBytes, brotliBytes] = await Promise.all(
+      FORMATS.map(
+        async ({ name, compress }) =>
+          known?.[name] ?? (await compress(contents)).byteLength,
+      ),
+    );
     const group = report.groups[groupFor(file)];
     group.files += 1;
     group.rawBytes += contents.byteLength;

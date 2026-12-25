@@ -1,52 +1,36 @@
 # Minification and short names
 
-Status: the standalone CSS and JS minifier (`optimization.assets`) is implemented. Level 2 (local names in ES modules) is implemented behind `optimization.assets.shortenModuleNames`, off by default. Level 3 (class names outside Astro) is designed but not built.
+This guide explains how DS makes CSS, JavaScript, HTML and class names smaller, and what it never renames. It is for projects that switch these options on.
 
-## 1. What already exists
+Everything on this page is off by default. A site built by Astro or Nuxt is usually minified already, so check `npx ds analyze` first.
 
-| Layer | Who does it | What it does | Measured here |
-| --- | --- | --- | --- |
-| Astro / Vite build | Astro and Vite minifiers | Minifies JS and CSS, inlines CSS into HTML | Output JS is minified (1 to 15 lines per file); 48 KB UI CSS is already one line in its source, so DS gains nothing on it |
-| DS HTML minifier | `html-minifier-terser` | Collapses whitespace, keeps tags | Off by default |
-| DS critical CSS | Beasties | Inlines CSS used above the fold, prunes the rest on listed routes | Only effective when CSS is large; fixture CSS is ~100 B |
-| DS class mangler | `src/mangle/classes.mjs` | Renames private classes to short names across pages and styles, protects dynamic and scripted ones | Works for all modes that write HTML; external CSS only with `mangle.externalCss` |
-| DS asset minifier | `src/optimize.mjs` `minifyAssets` via esbuild | Minifies standalone `.css`, `.js` and `.mjs` files; never grows a file; skips files with a source map reference; JS identifiers kept | Unit tests in `test/assets.test.mjs` |
+| What becomes smaller | Option | State |
+| --- | --- | --- |
+| Whitespace and syntax of `.css`, `.js` and `.mjs` files | `optimization.assets.minifyCss`, `minifyJs` | Covered by unit tests |
+| Local names in ES modules | `optimization.assets.shortenModuleNames` | Covered by unit tests; not compared in a browser |
+| Whitespace in HTML | `optimization.html.minify` | See [what HTML minification changes](CONFIG.md#what-html-minification-changes) |
+| CSS class names with a private prefix | `mangle` | Experimental; compared in Chrome on one small site |
 
-## 2. Tools compared (what they can and cannot do)
+## CSS and JavaScript files
 
-- **terser** (JS): the classic option. `mangle` renames locals; `toplevel` renames module-scope names. Slower than esbuild, similar result. Good when a site has many legacy scripts.
-- **esbuild** (JS and CSS): `minifyIdentifiers` renames locals to one-letter names. Measured on a 5-line module: 241 bytes with whitespace and syntax only, 133 bytes with identifiers too (-45%). Fast. Does not rename properties or globals, so it is safe for `window.x` APIs.
-- **lightningcss** (CSS): fast minifier, merges rules, rewrites colors and shorthands. Does not rename classes.
-- **csso / cssnano** (CSS): structural merge and unused-rule removal. Cannot rename classes safely without a usage map.
-- **postcss-rename / css-loader modules** (CSS class renaming): renames classes in CSS but not in JS or HTML strings. Needs the same usage map as our mangler.
+DS uses esbuild. A file changes only when the result is smaller. Files that reference a source map and files named `*.min.css` or `*.min.js` are skipped, and file names stay the same.
 
-Conclusion: JS locals are a solved problem (esbuild or terser). Class renaming across HTML, CSS and JS strings is where the risk is, and the existing DS mangler is the right place for it.
+Names in JavaScript stay unless `shortenModuleNames` is on. Then local names become one or two characters in ES modules only: exports, imports and `window.*` properties keep their names. Classic scripts are never renamed, because their top-level names are global.
 
-## 3. Our approach to 1-2 character names (level 3)
+Leave these options off when something compares the files with their hashes, such as `integrity` attributes or a framework manifest.
 
-Goal: class names and local identifiers of 1-2 characters, while keeping the site working.
+## Class names
 
-Algorithm:
-1. Build a usage map: every class in HTML attributes, CSS selectors, and JS string literals and `classList` calls in the output. Anything that appears in a dynamic expression (template strings, concatenation, `:class` bindings that build names) is marked dynamic and frozen.
-2. Count frequency across all pages (weight by gzip size, not raw count).
-3. Assign names in frequency order with a base-54 alphabet (first letter from `a-zA-Z_`, following from `a-zA-Z0-9`). Frequent classes get the shortest names. Names that exist in the protected list, or that a page's own non-mangled CSS uses, are skipped.
-4. Rewrite HTML attributes, CSS selectors and JS string literals with the same mapping, in one pass, so every page and chunk shares one table.
-5. JS local identifiers: esbuild `minifyIdentifiers` on each file. Module exports, globals (`window.*`), and names used by inline `onclick` handlers are kept.
+1. Only classes that start with one of `mangle.privatePrefixes` are candidates.
+2. DS reads the generated HTML, the CSS and the JavaScript. A class keeps its name when it matches `mangle.preserve`, when a script refers to it, when code builds class names at runtime, or when the page is hydrated.
+3. The remaining classes get short names, the most frequent first. All pages share one table, and a short name never equals an existing class.
+4. HTML and inline styles are rewritten together. External stylesheets are included with `mangle.externalCss`.
 
-Risks and how they are handled:
-- Dynamic class names built in JS (`'btn-' + size`) break after renaming. Mitigation: the usage map flags them; the build fails in `strict` mode or lists them in the report.
-- Third-party CSS or scripts that expect real class names. Mitigation: `mangle.preserve` and `privatePrefixes` already exist.
-- Collisions with names a library generates at runtime. Mitigation: the protected list plus a runtime check in the verify step.
+Set `mangle.mode` to `audit` to get the planned names without changing files, to `advanced` or `aggressive` to rename. `safe` renames nothing. Keyframes, custom properties and IDs are never renamed.
 
-## 4. Verification gate (required before any level 2 or 3 release)
+## Check before you publish
 
-1. Render every route with and without shortening in headless Chrome.
-2. Compare DOM snapshots after JS runs: element count, text content, and the computed style of each element (not class names).
-3. Run the Playwright checks already used for islands: clicks, no page errors, no hydration mismatch.
-4. Report savings in bytes per route (raw, gzip, brotli) and the number of protected or dynamic names.
-
-## 5. What is not done yet
-
-- Level 2 is built for ES modules only (`assets.shortenModuleNames`, default off). Classic scripts are not renamed, because their top-level names are global. The browser gate above has not been run for it.
-- Level 3 is built for private-prefix classes: it renames them across HTML, inline styles and, with `mangle.externalCss`, external CSS, in every mode that writes HTML. Classes used by client JavaScript are protected. Renaming classes without a private prefix, or classes that JavaScript builds at runtime, is not implemented. Checked in Chrome on one small static site (computed styles, hover and a media query equal before and after); no large site has been compared.
-- Measurable benefit depends on input: unminified inputs gain the most. Astro output that is already minified gains little.
+1. Build the site with and without the option, and open every kind of page in a browser.
+2. Compare text, layout and the computed style of the renamed elements.
+3. Click through the interactive parts and look for errors in the console.
+4. Compare the sizes with `npx ds analyze`.

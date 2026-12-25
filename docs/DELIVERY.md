@@ -1,4 +1,6 @@
-# Serving pre-compressed files
+# Delivery
+
+This guide shows how to serve the `.br` and `.gz` files and the hosting files that DS writes. It is for whoever configures the server or host.
 
 DS writes `index.html.br` and `index.html.gz` next to `index.html`. The sidecars only help if the web server or CDN sends them to browsers that accept them, with the right headers.
 

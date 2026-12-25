@@ -1,22 +1,44 @@
-# Release process
+# Release guide
 
-DS is a stable package that follows semantic versioning. Final versions use the npm `latest` dist-tag. Pre-releases use `next` and must not replace `latest`.
+This guide lists the steps to release DS. It is for maintainers.
 
-## Current release
+## Before the release
 
-The version is set in `package.json`, and each release is described in `CHANGELOG.md`.
+1. Set the version in `package.json` and `package-lock.json`, and move the `Unreleased` notes in `CHANGELOG.md` under that version. `X.Y.Z` below stands for it.
+2. Run the checks and read the list of packed files:
 
-## How a release runs
+   ```bash
+   npm ci
+   npm run verify
+   ```
 
-Pushing a `vX.Y.Z` tag runs `.github/workflows/publish.yml`, the workflow shared by all AI.ALL packages: it checks the tag against `package.json` and `CHANGELOG.md`, runs `npm run verify`, publishes to npm with provenance through trusted publishing (environment `npm`; final versions go to `latest`, `-beta.N` pre-releases to `next`), then creates the GitHub Release from the matching `CHANGELOG.md` section and, for final versions, asks `ai-all-ai/homebrew-tap` to update the formula. **Pushing a tag publishes the package**, so push it only when the release is approved.
+3. Confirm that the version is not on npm yet:
 
-## Before publishing
+   ```bash
+   npm view @ai.all/ds versions
+   ```
 
-1. Confirm `package.json`, `package-lock.json` and the matching `CHANGELOG.md` entry use the same version.
-2. Run `npm run verify` and inspect `npm pack --dry-run` for the expected files.
-3. Check `npm view @ai.all/ds versions --json` to confirm the version is unused.
-4. Commit the reviewed source and release notes, then create the matching `vVERSION` tag.
-5. Push the tag only with the maintainer's explicit approval; the workflow publishes it.
-6. Confirm `npm view @ai.all/ds@VERSION version dist.tarball` and install the published package in a clean fixture.
+4. Commit the release and push `main`. Wait until CI passes.
 
-Publish stable releases to `latest` and pre-releases (`-beta.N`) to `next`, only with maintainer approval.
+## Publish
+
+**Pushing the tag publishes the package to npm and cannot be undone.** Push it only with the maintainer's approval. What the tag starts: [Publish](https://github.com/ai-all-ai/aiall/blob/main/docs/RELEASE.md#publish) in the AI.ALL release guide.
+
+```bash
+git tag -a vX.Y.Z -m "DS X.Y.Z"
+git push origin vX.Y.Z
+```
+
+## After the release
+
+```bash
+npm view @ai.all/ds@X.Y.Z version dist.tarball
+```
+
+Install the published package in an empty project and run `npx ds --version`.
+
+## Compatibility check
+
+- Build a small Astro and a small Nuxt project with the packed tarball, then run `npx ds verify --strict --hashes`.
+- Record the environments and results in [verification results](TEST-RESULTS.md).
+- DS7 depends on DS. The release order of the packages is in the [AI.ALL ecosystem guide](https://github.com/ai-all-ai/aiall/blob/main/docs/ECOSYSTEM.md).

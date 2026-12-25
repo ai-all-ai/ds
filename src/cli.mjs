@@ -3,29 +3,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   DEFAULT_CONFIG,
+  hasProtectedFolder,
   loadConfig,
   validateConfig,
   resolveOutputDirectory,
   resolvePlannedOutputDirectory,
 } from './config.mjs';
-import { buildAstro } from './adapters/astro.mjs';
-import { buildNuxt } from './adapters/nuxt.mjs';
-import { buildVueSsg } from './adapters/vue-ssg.mjs';
-import { buildStaticHtml } from './adapters/static-html.mjs';
-import {
-  STATIC_MODES,
-  assertCommandOutput,
-  modeNotice,
-  starterConfig,
-  resolveCommandOutput,
-} from './modes.mjs';
+import { STATIC_MODES, modeNotice, starterConfig } from './modes.mjs';
 import { checkStaticCompatibility } from './compat.mjs';
-import { runGenerator } from './build.mjs';
 import { optimizeOutput } from './optimize.mjs';
 import { analyzeOutput, formatReport } from './report.mjs';
-import { verify } from './api.mjs';
+import { build, verify } from './api.mjs';
 import { createPreviewServer } from './preview.mjs';
-import { manglingRequested, mangleOutput } from './mangle/run.mjs';
+import { manglingRequested } from './mangle/run.mjs';
 import { normalizeBasePath } from './base-path.mjs';
 
 let projectRoot = process.cwd();
@@ -167,6 +157,27 @@ async function writeConfig(mode) {
   }
 }
 
+function formatDoctorValue(value) {
+  if (!Array.isArray(value)) return value ?? 'not installed';
+  if (value.length === 0) return 'none';
+  return value
+    .map((item) =>
+      item.message ? `${item.level} (${item.mode}): ${item.message}` : item,
+    )
+    .join('; ');
+}
+
+function printOptimized(result) {
+  console.log(
+    `Optimized ${result.htmlFiles} HTML files; changed ${result.changedHtmlFiles}; generated or refreshed ${result.addedOrUpdatedSidecars} compression sidecars.`,
+  );
+  if (result.cache.enabled) {
+    console.log(
+      `Cache: ${result.cache.hits} hits, ${result.cache.misses} misses.`,
+    );
+  }
+}
+
 export async function main(args) {
   const command = args[0];
   if (!command || command === '--help' || command === '-h') {
@@ -225,7 +236,7 @@ export async function main(args) {
       options.json
         ? JSON.stringify(report, null, 2)
         : Object.entries(report)
-            .map(([key, value]) => `${key}: ${value ?? 'not installed'}`)
+            .map(([key, value]) => `${key}: ${formatDoctorValue(value)}`)
             .join('\n'),
     );
     return;
@@ -242,20 +253,7 @@ export async function main(args) {
       options.dir ?? config.generator.outputDir,
     );
     const relative = path.relative(await fs.realpath(projectRoot), outputDir);
-    const protectedDirectories = new Set([
-      '.git',
-      'node_modules',
-      'src',
-      'pages',
-      'components',
-      'server',
-      'public',
-    ]);
-    if (
-      relative
-        .split(path.sep)
-        .some((segment) => protectedDirectories.has(segment))
-    ) {
+    if (hasProtectedFolder(relative)) {
       throw new Error(
         `Refusing to clean a protected project directory: ${relative}`,
       );
@@ -325,72 +323,13 @@ export async function main(args) {
         );
       }
     }
-    let result;
-    if (config.mode === 'astro-ssg') {
-      const target = await resolvePlannedOutputDirectory(
-        projectRoot,
-        config.generator.outputDir,
-      );
-      result = await buildAstro(
-        projectRoot,
-        target,
-        config.optimization,
-        config.mangle,
-      );
-    } else if (config.mode === 'nuxt-ssg') {
-      result = await buildNuxt(
-        projectRoot,
-        config.generator.outputDir,
-        config.optimization,
-        config.mangle,
-      );
-    } else if (config.mode === 'vue-ssg') {
-      result = await buildVueSsg(
-        projectRoot,
-        config.generator.outputDir,
-        config.optimization,
-        config.vueSsg,
-        config.mangle,
-      );
-    } else if (config.mode === 'static-html') {
-      result = await buildStaticHtml(
-        projectRoot,
-        config.generator.outputDir,
-        config.optimization,
-        config.staticHtml,
-        config.mangle,
-      );
-    } else {
+    if (!STATIC_MODES.includes(config.mode))
       console.log(`Running: ${config.generator.command.join(' ')}`);
-      await runGenerator(config.generator.command, projectRoot);
-      if (config.mode && config.mode !== 'custom') {
-        await assertCommandOutput(
-          config.mode,
-          await resolveCommandOutput(
-            config.mode,
-            config.generator.outputDir,
-            () => getOutputDirectory(config, options),
-          ),
-        );
-      }
-    }
+    const result = await build(projectRoot, config);
     const notice = modeNotice(config.mode);
     if (notice) console.log(notice);
     const outputDir = await getOutputDirectory(config, options);
-    let commandMangle;
-    if (!result) commandMangle = await mangleOutput(outputDir, config.mangle);
-    result ??= await optimizeOutput(outputDir, config.optimization, {
-      projectRoot,
-    });
-    if (commandMangle) result.mangle = commandMangle;
-    console.log(
-      `Optimized ${result.htmlFiles} HTML files; changed ${result.changedHtmlFiles}; generated or refreshed ${result.addedOrUpdatedSidecars} compression sidecars.`,
-    );
-    if (result.cache?.enabled) {
-      console.log(
-        `Cache: ${result.cache.hits} hits, ${result.cache.misses} misses.`,
-      );
-    }
+    printOptimized(result);
     if (result.islandManifest) {
       const islands = result.islandManifest.flatMap((page) => page.islands);
       console.log(
@@ -483,14 +422,7 @@ export async function main(args) {
       const result = await optimizeOutput(outputDir, config.optimization, {
         projectRoot,
       });
-      console.log(
-        `Optimized ${result.htmlFiles} HTML files; changed ${result.changedHtmlFiles}; generated or refreshed ${result.addedOrUpdatedSidecars} compression sidecars.`,
-      );
-      if (result.cache?.enabled) {
-        console.log(
-          `Cache: ${result.cache.hits} hits, ${result.cache.misses} misses.`,
-        );
-      }
+      printOptimized(result);
       console.log(
         formatReport(result.report, path.relative(projectRoot, outputDir)),
       );
