@@ -4,6 +4,18 @@ This page records which environments DS was tested in, and what was not tested. 
 
 The newest run comes first. The checks of 2026-12-09 were not repeated later.
 
+## Version 1.1.2
+
+Run on 2026-12-25 in a Linux container.
+
+| Area | Setup | Result |
+| --- | --- | --- |
+| Unit tests | Node 20.20.2, 22.24.0 and 24.24.0 | 111 of 111 pass on each |
+| Nuxt static generation | Tarball from `npm pack` in a new Nuxt 4.7.1 project | `ds doctor` reports Nuxt 4.7.1; `ds generate` exits 0; `ds verify --strict --hashes` checks 43 files with 0 issues |
+| Astro with Vue islands | Same tarball in `fixtures/astro-islands` (Astro 5.18.2) | `ds generate` exits 0; `ds verify --strict --hashes` checks 25 files with 0 issues |
+
+Not run for 1.1.2: a browser, macOS, Apache, nginx and the hosted providers. Only `ds doctor` changed since 1.1.1.
+
 ## Version 1.1.1
 
 Run on 2026-12-25 in a Linux container.
