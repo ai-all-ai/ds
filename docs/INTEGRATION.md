@@ -1,12 +1,14 @@
-# Using DS from DS7 and UI
+# Integration and Node API
 
-DS is the build-output layer of the AI.ALL ecosystem. DS7 and UI depend on it; DS depends on neither.
+This guide covers DS inside DS7, in Astro and Nuxt sites, and as a Node API. It is for sites and tools that call DS from their own build.
+
+DS is the build-output layer of the AI.ALL ecosystem. DS7 depends on it and runs it as `ds7 build` and `ds7 ds …`. UI and AI.ALL do not depend on it, and DS depends on none of them.
 
 | Consumer | Uses                                  | For                                                                                         |
 | -------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| DS7      | CLI `ds build`, Node API, Nuxt module | `generate:optimized` in initialized projects, size reports next to `ds7 audit perf`.        |
-| UI       | Nuxt module, Node API                 | Production minification and compression defaults for the brandbook and Nuxt sites using UI. |
+| DS7      | CLI, as `ds7 build` and `ds7 ds …`    | Optimized builds in projects that have DS7; a DS version installed in the project wins.     |
 | A site   | CLI or Nuxt module                    | Optimized static output without extra tooling.                                              |
+| A tool   | Node API                              | The same pipeline without spawning the CLI.                                                 |
 
 ## Technology catalog
 
@@ -27,7 +29,7 @@ DS7 owns the rules; DS builds and optimises the output and measures it against t
 | `DELIVERY-HOSTING-01` | `optimization.deploy.profile` | off |
 | `DEV-PREVIEW-01` | `ds preview` | command |
 
-Image processing belongs to UI and quality checks (SEO, accessibility, Lighthouse) to DS7; DS has neither. To choose options, start with the [beginner guide](GUIDE.md).
+DS has no image processing and no quality checks (SEO, accessibility, Lighthouse). Quality checks and the image commands belong to DS7, the Media Engine to UI. To choose options, start with the [beginner guide](GUIDE.md).
 
 ## In an Astro site
 
@@ -51,7 +53,7 @@ export default defineNuxtConfig({
 ```
 
 ```bash
-npm run generate:optimized   # nuxt generate, then ds optimize on .output/public
+npm run generate:optimized   # ds build: the generate script, then optimization of .output/public
 ```
 
 Alternatively set `mode: "nuxt-ssg"` in `ds.config.json` and run `ds generate`.
@@ -83,23 +85,7 @@ Install the module from npm, from a packed tarball (`npm pack`, then `npm instal
 
 ## Node API
 
-```js
-import {
-  defineConfig,
-  resolveConfig,
-  doctor,
-  build,
-  generate,
-  analyze,
-  verify,
-  loadConfig,
-  resolveOutputDirectory,
-  runGenerator,
-  optimizeOutput,
-  analyzeOutput,
-  formatReport,
-} from '@ai.all/ds';
-```
+Import from `@ai.all/ds`. TypeScript declarations ship in the package.
 
 | Export                                      | Signature | Returns / throws                                                                                                                                                                      |
 | ------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,16 +95,25 @@ import {
 | `defineConfig(object)`                      | sync      | Validate and return a config object with safe defaults.                                                                                                                               |
 | `resolveConfig(root, file?)`                | async     | Alias for `loadConfig`.                                                                                                                                                               |
 | `doctor(root?)`                             | async     | Runtime, package manager, framework versions and conflict warnings.                                                                                                                   |
-| `build(root, config?)`                      | async     | Run the selected Astro adapter or configured generator; typed `DSBuildError` on failure.                                                                                              |
+| `build(root, config?)`                      | async     | Run the adapter or generator command of the configured mode; typed `DSBuildError` on failure.                                                                                              |
 | `generate(root, config?)`                   | async     | Generate the configured static site for `astro-ssg`, `nuxt-ssg`, `vue-ssg` or `static-html`. Rejects `custom`, `vue-spa` and `nuxt-build`.                                                                                                                       |
 | `analyze(dir)`                              | async     | Analyze raw, gzip and Brotli output sizes.                                                                                                                                            |
 | `verify(dir, options?)`                     | async     | Validate local HTML routes/assets; strict mode also rejects localhost URLs.                                                                                                           |
 | `resolveOutputDirectory(root, dir)`         | async     | Real path of `dir`. Throws when it is not a directory inside `root`.                                                                                                                  |
 | `runGenerator(command, cwd)`                | async     | Resolves when the command exits with 0, rejects otherwise. No shell.                                                                                                                  |
-| `optimizeOutput(dir, config.optimization)`  | async     | `{ htmlFiles, changedHtmlFiles, criticalCssFiles, gzipFiles, brotliFiles, addedOrUpdatedSidecars, initialFileCount, report }`                                                         |
+| `optimizeOutput(dir, config.optimization)`  | async     | `{ htmlFiles, changedHtmlFiles, criticalCssFiles, gzipFiles, brotliFiles, addedOrUpdatedSidecars, initialFileCount, assets, manifestFiles, deployFiles, cache, report }`                                                         |
 | `analyzeOutput(dir)`                        | async     | `report`: `{ fileCount, totalRawBytes, compressible: { files, rawBytes, gzipBytes, brotliBytes }, groups: { html, css, javascript, other } }`. `.gz` and `.br` files are not counted. |
 | `formatReport(report, label)`               | sync      | The text table `ds analyze` prints.                                                                                                                                                   |
 | `applyProductionDefaults(nuxt, options)`    | sync      | What the Nuxt module runs; for tools that configure Nuxt themselves.                                                                                                                  |
+| `resolvePlannedOutputDirectory(root, dir)` | async | Absolute path of an output folder that may not exist yet. Throws for paths outside `root` and for symbolic links. |
+| `buildAstro`, `buildNuxt`, `buildVueSsg`, `buildStaticHtml` | async | One adapter without a config file: `(root, outputDir, optimization, …)`. `build` calls them for you. |
+| `writeManifest(dir)`, `checkManifest(dir)` | async | Write `ds-manifest.json`; compare the output with it: `{ valid, manifestMissing, changed, missing, unlisted }`. |
+| `MANIFEST_NAME`, `MANIFEST_SCHEMA_VERSION` | constants | `ds-manifest.json` and `1`. |
+| `writeDeployFiles(dir, deploy)`, `DEPLOY_PROFILES` | async, constant | Write the hosting files of one profile and return their names; the list of profiles. |
+| `createPreviewServer(dir, options?)`, `resolveRequest(root, path)` | sync, async | The `ds preview` server; the file that answers a request path, or `null`. |
+| `createCache(settings, context?)` | sync | The cache behind `optimization.cache`: `get`, `set` and `stats`. |
+| `normalizeBasePath(value)` | sync | `/docs` for `docs`, `/docs/` and `/docs`; an empty string for no base path. |
+| `DSBuildError` | class | Error with code `DS_BUILD_FAILED` that `build` and `generate` throw. |
 
 The Astro `build` result includes `islandManifest` with each generated page,
 component/renderer assets, hydration strategy and options. When class mangling is
@@ -128,6 +123,14 @@ not the private class mapping.
 Typical use from another tool:
 
 ```js
+import {
+  formatReport,
+  loadConfig,
+  optimizeOutput,
+  resolveOutputDirectory,
+  runGenerator,
+} from '@ai.all/ds';
+
 const root = process.cwd();
 const config = await loadConfig(root);
 await runGenerator(config.generator.command, root);
@@ -138,4 +141,4 @@ console.log(formatReport(result.report, config.generator.outputDir));
 
 ## Versions
 
-DS is stable on npm `latest` and follows semantic versioning. Consumers pin a caret range of the DS version they tested and update DS before DS7 and UI, so the ecosystem moves in the order DS, AI.ALL, UI, DS7.
+DS is stable on npm `latest` and follows semantic versioning. DS7 pins a caret range of the DS version it tested. A coordinated release goes in this order: AI.ALL (it owns the shared release workflow and the ecosystem pages), then UI and DS, then DS7.

@@ -1,8 +1,25 @@
 # Verification results
 
-Last run: 2026-12-24 for version 1.1.0 (first table). The second table holds the browser and framework checks of 2026-12-09, which were not repeated.
+This page records which environments DS was tested in, and what was not tested. It is for anyone who decides whether to rely on a feature.
+
+The newest run comes first. The checks of 2026-12-09 were not repeated later.
+
+## Version 1.1.1
+
+Run on 2026-12-25 in a Linux container.
+
+| Area | Setup | Result |
+| --- | --- | --- |
+| Unit tests | Node 20.20.2, 22.24.0 and 24.24.0 | 111 of 111 pass on each |
+| Astro with Vue islands | Tarball from `npm pack` in `fixtures/astro-islands` (Astro 5.18.2) | `ds generate` exits 0; `ds verify --strict --hashes` checks 25 files with 0 issues |
+| Nuxt static generation | Same tarball in the Nuxt 4.7.1 project of the 1.1.0 run | `ds generate` exits 0; `ds verify --strict --hashes` checks 46 files with 0 issues |
+| Documentation | Every relative link and anchor; every JSON example loaded with `loadConfig` | No broken links; all examples validate |
+
+Not run for 1.1.1: a browser, Windows, macOS, Apache, nginx and the hosted providers. The code that writes the hosting files is the same as in 1.1.0.
 
 ## Version 1.1.0
+
+Run on 2026-12-24.
 
 | Area | Setup | Result |
 | --- | --- | --- |

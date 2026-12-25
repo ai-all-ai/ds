@@ -1,5 +1,7 @@
 # Configuration
 
+This page lists every key of `ds.config.json`. It is for anyone who changes the defaults.
+
 `ds init` writes `ds.config.json` in the project root. Every key is validated before any file is written; an unknown key, a wrong type or a missing value stops the command with a non-zero exit. Keys left out take the defaults below. The JSON Schema is [`ds.config.schema.json`](../ds.config.schema.json).
 
 ```json
@@ -41,9 +43,9 @@
 | `vueSsg.crawl.maxPages` | integer 1 to 10000 | `100` | Upper bound for all pages, listed routes plus discovered ones. Links beyond the bound are reported as skipped. |
 | `staticHtml.sourceDir` | string | `public` | For `static-html` mode: folder with finished HTML, CSS and JS, relative to the project root. It must be inside the project, must not be the project root, and must not contain or sit inside `generator.outputDir`. DS copies it to staging; the source is never changed. |
 | `optimization.assets.minifyCss`       | boolean                              | `false`                      | Minify standalone `.css` files with esbuild (whitespace and syntax only). A file changes only if the result is smaller. Files that reference a source map are skipped. |
-| `optimization.assets.minifyJs`        | boolean                              | `false`                      | Minify standalone `.js` files with esbuild (whitespace and syntax only). Identifiers and globals are not renamed. Same rules as `minifyCss`. |
+| `optimization.assets.minifyJs`        | boolean                              | `false`                      | Minify standalone `.js` and `.mjs` files with esbuild (whitespace and syntax only). Identifiers and globals are not renamed. Same rules as `minifyCss`. |
 | `optimization.assets.shortenModuleNames` | boolean | `false` | Rename local names to 1 to 2 characters (esbuild `minifyIdentifiers`) in ES module files: `.mjs`, and `.js` files that start a line with `import` or `export`. Exported names, imports and `window.*` properties keep their names. Classic scripts are never renamed, because their top-level names are global. Needs `minifyJs` to be on. |
-| `optimization.budgets.javascriptGzipKb` | positive number or `null`           | `null`                       | Fail the build when the total gzip size of all `.js` files in the output exceeds this value, in KiB. `null` turns the check off. The output is not replaced. |
+| `optimization.budgets.javascriptGzipKb` | positive number or `null`           | `null`                       | Fail the build when the total gzip size of all `.js`, `.mjs` and `.cjs` files in the output exceeds this value, in KiB. `null` turns the check off. The static modes keep the previous output; the command-driven modes (`custom`, `vue-spa`, `nuxt-build`) work in place. |
 | `optimization.budgets.cssGzipKb`      | positive number or `null`            | `null`                       | Same check for all `.css` files. |
 | `optimization.deploy.profile` | `null`, `netlify`, `cloudflare-pages`, `github-pages`, `vercel`, `nginx` or `apache` | `null` | Write the hosting files for that provider into the output folder (see [DELIVERY.md](DELIVERY.md)). DS never deploys. |
 | `optimization.deploy.immutablePaths` | string array | `["_astro/", "_nuxt/", "assets/"]` | Output folders whose files have content hashes in their names. They get a one-year `immutable` cache header; everything else must revalidate. Relative folders only, no `..`. |
@@ -57,7 +59,7 @@
 | `optimization.criticalCss.preload`    | `"body"` or `false`                  | `"body"`                     | How the remaining stylesheets load. `false` keeps the original render-blocking links.                                                                    |
 | `optimization.compression.gzip`       | boolean                              | `true`                       | Write `.gz` next to every compressible file.                                                                                                             |
 | `optimization.compression.brotli`     | boolean                              | `true`                       | Write `.br` next to every compressible file.                                                                                                             |
-| `mangle.mode`                         | enum                                 | `safe`                       | Class mangler mode: `safe`, `advanced`, `aggressive`, or `audit`.                                                                                        |
+| `mangle.mode`                         | enum                                 | `safe`                       | Class mangler mode: `safe` (renames nothing), `advanced`, `aggressive`, or `audit` (reports only).                                                                                        |
 | `mangle.classes`                      | boolean                              | `false`                      | Enable private class rewriting in HTML and styles. Works for every mode that writes HTML pages (not `nuxt-build`).                                                                  |
 | `mangle.privatePrefixes`              | string array                         | `[]`                         | Explicitly private class prefixes eligible for rewriting. Public project/UI classes should not use these prefixes.                                       |
 | `mangle.preserve`                     | string array                         | `[]`                         | Exact class names or `*` patterns to keep unchanged.                                                                                                     |
@@ -73,14 +75,4 @@ Compressible files: `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.cjs`, `.json`, `.m
 
 It is conservative on purpose: whitespace is collapsed but one space is kept where the browser would render one (`conservativeCollapse`), comments are kept (frameworks use them as hydration markers), optional tags are kept, and inline `<style>` and `<script>` are not touched, because the framework has already minified them. Check hydration and rendered text after switching it on.
 
-## Common errors
-
-| Message                                                          | Fix                                                                                            |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Configuration not found … Run "ds init" first.`                 | Run `npx ds init`, or pass `--config <file>`.                                                  |
-| `The output directory must be a child of the project directory.` | Point `generator.outputDir` (or `--dir`) at a folder inside the project, not the project root. |
-| `Output path is not a directory` / `ENOENT`                      | Run the generator first, or check `outputDir`.                                                 |
-| `Critical CSS route does not exist in the output: …`             | Fix the path in `criticalCss.routes`; it is relative to `outputDir` and ends in `.html`.       |
-| `List at least one path in optimization.criticalCss.routes …`    | Add a route or set `criticalCss.enabled` to `false`.                                           |
-| `Generator failed with exit code N.`                             | The framework build failed; its own output above the message says why.                         |
-| `Unknown … option: …`                                            | Remove or correct the key; DS rejects unknown keys so typos do not pass silently.              |
+Error messages and fixes: [Troubleshooting](GUIDE.md#troubleshooting).

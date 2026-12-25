@@ -1,6 +1,6 @@
-# Contributing to @ai.all/ds
+# Contributing to DS
 
-`@ai.all/ds` runs a static generator and optimizes its output: HTML minification, document-matched critical CSS, gzip and Brotli sidecars and a size report. Changes should keep it safe for any generator and leave rendering and bundling to the framework.
+DS runs a static generator and optimizes its output. Changes must keep it safe for any generator and leave rendering and bundling to the framework.
 
 ## Before you start
 
@@ -9,23 +9,34 @@
 
 ## Development
 
+Requires Node.js 20.19 or newer. Run the commands in the root folder of the repository.
+
 ```bash
 npm install
-npm test             # every test file
-npm run verify       # formatting, tests and npm pack --dry-run
+npm test          # every test file
+npm run verify    # formatting, tests and the package contents
 ```
 
-The package supports Node 20.19+. CI runs the same checks on Linux with Node 20, 22 and 24 and on Windows with Node 22 (`.github/workflows/ci.yml`).
+CI runs the same checks on Linux with Node.js 20, 22 and 24 and on Windows with Node.js 22.
 
 ## Rules
 
-- Every option is validated before any file is written, and errors are actionable and non-zero.
-- Post-processing is opt-in where it can change rendering (HTML minification, critical CSS). Minifying standalone JavaScript and CSS is off by default, and file names never change.
-- Generator commands run as argument arrays, never through a shell.
-- Every document is in English.
+- Validate every option before a file is written. Errors say what to change, and the command exits with a non-zero code.
+- A step that can change rendering is off by default. File names never change.
+- Run generator commands as argument arrays, never through a shell.
 - A user-visible change needs a test and a line in `CHANGELOG.md` under `Unreleased`.
-- Commits follow Conventional Commits (`feat(ds): …`, `fix(config): …`) with no trailers.
+- Explain each topic in one document and link to it from the others.
+
+## Code style
+
+- Prettier formats JavaScript, JSON and YAML: `npm run format`.
+- Code, comments and documentation are in English.
+
+## Commits and pull requests
+
+- Use Conventional Commits, for example `feat(config): …` or `fix(verify): …`, without trailers.
+- Keep one topic in each pull request, and run `npm run verify` before you open it.
 
 ## Release
 
-See [docs/RELEASE.md](docs/RELEASE.md). Final versions publish to npm `latest`, pre-releases to `next`.
+Maintainers follow the [release guide](docs/RELEASE.md).

@@ -9,27 +9,17 @@ import {
 import { cacheKey, createCache } from './cache.mjs';
 import { minify as minifyHtml } from 'html-minifier-terser';
 import {
+  exists,
+  isHtml,
   listFiles,
   relativePosix,
   isCompressible,
   mapLimit,
 } from './files.mjs';
-import { COMPRESSION_CONCURRENCY, measureOutput } from './report.mjs';
+import { COMPRESSION_CONCURRENCY, FORMATS, isSidecar } from './compress.mjs';
+import { measureOutput } from './report.mjs';
 import { writeManifest } from './manifest.mjs';
 import { writeDeployFiles } from './deploy.mjs';
-import { promisify } from 'node:util';
-import {
-  brotliCompress as brotliCompressCallback,
-  brotliDecompress as brotliDecompressCallback,
-  constants as zlibConstants,
-  gunzip as gunzipCallback,
-  gzip as gzipCallback,
-} from 'node:zlib';
-
-const gzip = promisify(gzipCallback);
-const gunzip = promisify(gunzipCallback);
-const brotliCompress = promisify(brotliCompressCallback);
-const brotliDecompress = promisify(brotliDecompressCallback);
 
 async function writeAtomic(file, contents) {
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -38,16 +28,6 @@ async function writeAtomic(file, contents) {
     await fs.rename(temporary, file);
   } finally {
     await fs.rm(temporary, { force: true });
-  }
-}
-
-async function exists(file) {
-  try {
-    await fs.access(file);
-    return true;
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
   }
 }
 
@@ -64,9 +44,7 @@ function validateCriticalRoutes(root, routes, htmlFiles) {
 
 async function optimizeHtml(root, config) {
   const files = await listFiles(root);
-  const htmlFiles = files.filter((file) =>
-    ['.html', '.htm'].includes(path.extname(file).toLowerCase()),
-  );
+  const htmlFiles = files.filter(isHtml);
   const critical = config.criticalCss;
   if (critical.enabled)
     validateCriticalRoutes(root, critical.routes, htmlFiles);
@@ -190,27 +168,6 @@ async function isStaleSidecar(sidecar, contents, decompress) {
   }
 }
 
-const SIDECARS = [
-  {
-    name: 'gzip',
-    extension: '.gz',
-    level: 9,
-    compress: (contents) =>
-      gzip(contents, { level: zlibConstants.Z_BEST_COMPRESSION }),
-    decompress: gunzip,
-  },
-  {
-    name: 'brotli',
-    extension: '.br',
-    level: 11,
-    compress: (contents) =>
-      brotliCompress(contents, {
-        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
-      }),
-    decompress: brotliDecompress,
-  },
-];
-
 // Writes the enabled sidecars. With an algorithm switched off, only a stale sidecar that is
 // already there is rewritten. Returns the compressed sizes so the report does not repeat the work.
 async function writeCompressionSidecars(files, compression, cache) {
@@ -222,7 +179,7 @@ async function writeCompressionSidecars(files, compression, cache) {
     async (file) => {
       const contents = await fs.readFile(file);
       const size = {};
-      for (const sidecar of SIDECARS) {
+      for (const sidecar of FORMATS) {
         const target = `${file}${sidecar.extension}`;
         if (
           !compression[sidecar.name] &&
@@ -278,7 +235,7 @@ export async function optimizeOutput(outputDir, optimization, context = {}) {
   );
   const files = await listFiles(outputDir);
   const compressed = await writeCompressionSidecars(
-    files.filter((file) => !file.endsWith('.gz') && !file.endsWith('.br')),
+    files.filter((file) => !isSidecar(file)),
     optimization.compression,
     cache,
   );

@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DEPLOY_PROFILES, normalizeImmutablePath } from './deploy.mjs';
+import { isInside } from './files.mjs';
+import { ALL_MODES } from './modes.mjs';
 
 export const DEFAULT_CONFIG = {
   $schema:
@@ -72,19 +74,8 @@ export function validateConfig(input) {
     'vueSsg',
     'staticHtml',
   ]);
-  if (
-    input.mode !== undefined &&
-    input.mode !== 'astro-ssg' &&
-    input.mode !== 'nuxt-ssg' &&
-    input.mode !== 'vue-ssg' &&
-    input.mode !== 'static-html' &&
-    input.mode !== 'vue-spa' &&
-    input.mode !== 'nuxt-build' &&
-    input.mode !== 'custom'
-  )
-    throw new Error(
-      'mode must be astro-ssg, nuxt-ssg, vue-ssg, static-html, vue-spa, nuxt-build, or custom.',
-    );
+  if (input.mode !== undefined && !ALL_MODES.includes(input.mode))
+    throw new Error(`mode must be one of: ${ALL_MODES.join(', ')}.`);
   const vueSsg = {
     entry: 'ds.ssr.mjs',
     ...input.vueSsg,
@@ -363,6 +354,24 @@ export function validateConfig(input) {
   };
 }
 
+/** Fills in the default of every group that validateConfig expects to be complete. */
+export function withDefaults(config) {
+  const { optimization } = DEFAULT_CONFIG;
+  const given = config?.optimization;
+  return {
+    ...DEFAULT_CONFIG,
+    ...config,
+    generator: { ...DEFAULT_CONFIG.generator, ...config?.generator },
+    optimization: {
+      ...optimization,
+      ...given,
+      html: { ...optimization.html, ...given?.html },
+      criticalCss: { ...optimization.criticalCss, ...given?.criticalCss },
+      compression: { ...optimization.compression, ...given?.compression },
+    },
+  };
+}
+
 export async function loadConfig(projectRoot, configFile = 'ds.config.json') {
   const configPath = path.resolve(projectRoot, configFile);
   let contents;
@@ -384,47 +393,19 @@ export async function loadConfig(projectRoot, configFile = 'ds.config.json') {
     throw new Error(`Invalid JSON in ${configPath}: ${error.message}`);
   }
 
-  const merged = {
-    ...DEFAULT_CONFIG,
-    ...parsed,
-    generator: { ...DEFAULT_CONFIG.generator, ...parsed?.generator },
-    optimization: {
-      ...DEFAULT_CONFIG.optimization,
-      ...parsed?.optimization,
-      html: {
-        ...DEFAULT_CONFIG.optimization.html,
-        ...parsed?.optimization?.html,
-      },
-      criticalCss: {
-        ...DEFAULT_CONFIG.optimization.criticalCss,
-        ...parsed?.optimization?.criticalCss,
-      },
-      compression: {
-        ...DEFAULT_CONFIG.optimization.compression,
-        ...parsed?.optimization?.compression,
-      },
-    },
-    mangle: { ...DEFAULT_CONFIG.mangle, ...parsed?.mangle },
-  };
-  return validateConfig(merged);
+  return validateConfig(withDefaults(parsed));
 }
 
 export async function resolvePlannedOutputDirectory(projectRoot, outputDir) {
   const root = await fs.realpath(projectRoot);
   const output = path.resolve(root, outputDir);
-  const relative = path.relative(root, output);
-  if (
-    !relative ||
-    relative === '..' ||
-    relative.startsWith('..' + path.sep) ||
-    path.isAbsolute(relative)
-  ) {
+  if (output === root || !isInside(root, output)) {
     throw new Error(
       'The output directory must be a child of the project directory.',
     );
   }
   let current = root;
-  for (const segment of relative.split(path.sep)) {
+  for (const segment of path.relative(root, output).split(path.sep)) {
     current = path.join(current, segment);
     try {
       const info = await fs.lstat(current);
@@ -440,35 +421,35 @@ export async function resolvePlannedOutputDirectory(projectRoot, outputDir) {
 }
 
 export async function resolveOutputDirectory(projectRoot, outputDir) {
-  await resolvePlannedOutputDirectory(projectRoot, outputDir);
-  const root = await fs.realpath(projectRoot);
-  const output = path.resolve(root, outputDir);
-  const relative = path.relative(root, output);
-  if (
-    !relative ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    throw new Error(
-      'The output directory must be a child of the project directory.',
-    );
-  }
-
+  // Refuses paths outside the project and symbolic links, so the real path stays inside too.
+  const output = await resolvePlannedOutputDirectory(projectRoot, outputDir);
   const realOutput = await fs.realpath(output);
-  const realRelative = path.relative(root, realOutput);
-  if (
-    !realRelative ||
-    realRelative === '..' ||
-    realRelative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(realRelative)
-  ) {
-    throw new Error(
-      'The resolved output directory must remain inside the project directory.',
-    );
-  }
   const stat = await fs.stat(realOutput);
   if (!stat.isDirectory())
     throw new Error(`Output path is not a directory: ${output}`);
   return realOutput;
+}
+
+const SOURCE_FOLDERS = ['components', 'node_modules', 'pages', 'server', 'src'];
+
+/** True when a project-relative path contains a folder that DS must not delete. */
+export function hasProtectedFolder(relative, extra = []) {
+  const refused = [...SOURCE_FOLDERS, '.git', 'public', ...extra];
+  return relative.split(path.sep).some((part) => refused.includes(part));
+}
+
+/**
+ * For adapters that replace the whole output folder: refuses a source folder of the project,
+ * because the swap would delete its files. Nested folders such as dist/pages stay allowed.
+ */
+export function assertNotSourceFolder(projectRoot, target) {
+  const relative = path.relative(projectRoot, target);
+  if (
+    SOURCE_FOLDERS.includes(relative) ||
+    relative.split(path.sep).includes('.git')
+  ) {
+    throw new Error(
+      `Refusing to replace a source folder of the project: ${relative}. Set generator.outputDir to a build folder such as dist.`,
+    );
+  }
 }

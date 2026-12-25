@@ -2,9 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DomUtils, parseDocument } from 'htmlparser2';
-import { resolvePlannedOutputDirectory } from '../config.mjs';
+import {
+  assertNotSourceFolder,
+  resolvePlannedOutputDirectory,
+} from '../config.mjs';
 import { optimizeOutput } from '../optimize.mjs';
 import { mangleOutput } from '../mangle/run.mjs';
+import { withStagedOutput } from './staged-output.mjs';
 
 // Vue SSG adapter. DS does not depend on Vue. The project's entry module
 // imports vue/server-renderer itself and exports:
@@ -82,6 +86,7 @@ export async function buildVueSsg(
 ) {
   const root = await fs.realpath(projectRoot);
   const target = await resolvePlannedOutputDirectory(root, outputDir);
+  assertNotSourceFolder(root, target);
   const entryFile = path.resolve(root, vueSsg.entry);
   if (!entryFile.startsWith(root + path.sep)) {
     throw new Error('vueSsg.entry must stay inside the project.');
@@ -109,12 +114,7 @@ export async function buildVueSsg(
   }
   const routes = [...new Set(listed.map(normalizeRoute))];
 
-  const temporary = await fs.mkdtemp(path.join(root, '.ds-vue-stage-'));
-  const stage = path.join(temporary, 'site');
-  const backup = path.join(temporary, 'previous');
-  let moved = false;
-  let keepBackup = false;
-  try {
+  return withStagedOutput(root, target, 'vue-ssg', async (stage) => {
     await fs.mkdir(stage, { recursive: true });
     const crawl = vueSsg.crawl ?? { enabled: false, maxPages: 100 };
     const queue = routes.map((route) => ({ route, explicit: true }));
@@ -155,14 +155,6 @@ export async function buildVueSsg(
     const result = optimization
       ? await optimizeOutput(stage, optimization, { projectRoot: root })
       : undefined;
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    try {
-      await fs.rename(target, backup);
-      moved = true;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
-    await fs.rename(stage, target);
     return {
       ...(result ?? {}),
       ...(mangleReport ? { mangle: mangleReport } : {}),
@@ -173,22 +165,5 @@ export async function buildVueSsg(
         skipped: [...skipped].map(([route, reason]) => ({ route, reason })),
       },
     };
-  } catch (error) {
-    if (moved) {
-      try {
-        await fs.rm(target, { recursive: true, force: true });
-        await fs.rename(backup, target);
-        moved = false;
-      } catch (restoreError) {
-        keepBackup = true;
-        throw new AggregateError(
-          [error, restoreError],
-          `vue-ssg failed and the previous output could not be restored. It remains at ${backup}`,
-        );
-      }
-    }
-    throw error;
-  } finally {
-    if (!keepBackup) await fs.rm(temporary, { recursive: true, force: true });
-  }
+  });
 }

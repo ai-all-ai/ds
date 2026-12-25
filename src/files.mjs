@@ -51,3 +51,27 @@ export async function mapLimit(items, limit, task) {
   );
   return results;
 }
+
+export function isHtml(file) {
+  return /\.html?$/i.test(file);
+}
+
+export async function exists(file) {
+  try {
+    await fs.access(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** True when child is parent itself or lies below it. Both paths must be absolute. */
+export function isInside(parent, child) {
+  const relative = path.relative(parent, child);
+  return (
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
