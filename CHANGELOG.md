@@ -4,6 +4,12 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-25
+
+### Fixed
+
+- `ds doctor` finds Nuxt 4 and checks its static compatibility. Before, it printed `nuxt: not installed` and `framework: vue-vite` in a Nuxt project, because it looked for an entry that `require()` can load and Nuxt 4 has none. Builds were not affected.
+
 ## [1.1.1] - 2026-12-25
 
 ### Changed

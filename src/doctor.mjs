@@ -3,35 +3,27 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { checkStaticCompatibility } from './compat.mjs';
 
+// Read package.json from the node_modules folders themselves: resolving the
+// package entry fails for packages that export only `import`, such as Nuxt 4.
+async function installedVersion(require, name) {
+  for (const directory of require.resolve.paths(name) ?? []) {
+    try {
+      const metadata = JSON.parse(
+        await fs.readFile(path.join(directory, name, 'package.json'), 'utf8'),
+      );
+      if (metadata.name === name) return metadata.version;
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+    }
+  }
+  return null;
+}
+
 export async function doctor(projectRoot = process.cwd()) {
   const require = createRequire(path.join(projectRoot, 'package.json'));
   const versions = {};
   for (const name of ['astro', '@astrojs/vue', 'vue', 'vite', 'nuxt']) {
-    try {
-      let directory = path.dirname(require.resolve(name));
-      versions[name] = null;
-      while (directory !== path.dirname(directory)) {
-        try {
-          const metadata = JSON.parse(
-            await fs.readFile(path.join(directory, 'package.json'), 'utf8'),
-          );
-          if (metadata.name === name) {
-            versions[name] = metadata.version;
-            break;
-          }
-        } catch (error) {
-          if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
-        }
-        directory = path.dirname(directory);
-      }
-    } catch (error) {
-      if (
-        error.code !== 'MODULE_NOT_FOUND' &&
-        error.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED'
-      )
-        throw error;
-      versions[name] = null;
-    }
+    versions[name] = await installedVersion(require, name);
   }
   const frameworks = ['astro', 'nuxt'].filter((name) => versions[name]);
   const locks = [];

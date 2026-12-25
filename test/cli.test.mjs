@@ -276,9 +276,13 @@ test('doctor prints compatibility findings as text', async (t) => {
   await writeFile(path.join(root, 'package.json'), '{}');
   await writeFile(
     path.join(nuxt, 'package.json'),
-    JSON.stringify({ name: 'nuxt', version: '4.7.1', main: 'index.js' }),
+    JSON.stringify({
+      name: 'nuxt',
+      version: '4.7.1',
+      // like the real package: no entry that require() can resolve
+      exports: { '.': { import: './dist/index.mjs' } },
+    }),
   );
-  await writeFile(path.join(nuxt, 'index.js'), '');
   await writeFile(
     path.join(root, 'nuxt.config.ts'),
     'export default { ssr: false }',
@@ -287,6 +291,8 @@ test('doctor prints compatibility findings as text', async (t) => {
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^framework: nuxt$/m);
+  assert.match(result.stdout, /^nuxt: 4\.7\.1$/m);
   assert.match(result.stdout, /^compatibility: error \(nuxt-ssg\): .*ssr/m);
   assert.match(result.stdout, /^warnings: none$/m);
 });
