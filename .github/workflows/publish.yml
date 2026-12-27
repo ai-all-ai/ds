@@ -88,6 +88,19 @@ jobs:
         if: steps.published.outputs.skip != 'true'
         run: npm run verify
 
+      - name: Verify the package README
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
+          node - "$RUNNER_TEMP/pack.json" <<'NODE'
+          const fs = require('node:fs');
+          const pack = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))[0];
+          if (!pack.files?.some((file) => file.path === 'README.md')) {
+            console.error('README.md is missing from the package tarball');
+            process.exit(1);
+          }
+          NODE
+
       - name: Publish with provenance
         if: steps.published.outputs.skip != 'true'
         # `shell: bash` turns on pipefail. The default shell does not, and then `npm publish | tee` hides a failed publish.
@@ -114,6 +127,22 @@ jobs:
             echo "npm rejected the publish with a transparency-log 409 and $package@$version is not on npm yet." >&2
             echo "Wait a few minutes and re-run the failed jobs; do not publish by hand." >&2
           fi
+          exit 1
+
+      - name: Verify the published README
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          package="$(node -p "require('./package.json').name")"
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in {1..30}; do
+            if npm view "$package@$version" readme --json 2>/dev/null |
+              node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.exit(s.trim().length > 100 ? 0 : 1)'; then
+              echo "$package@$version has README metadata on npm"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "$package@$version was published without README metadata" >&2
           exit 1
 
   release:

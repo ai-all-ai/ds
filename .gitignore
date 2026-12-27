@@ -23,6 +23,14 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
+# Generated Graphify artifacts
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/wiki/
+graphify-out/wiki/*
+!graphify-out/wiki/index.md
+
 # Logs, local npm cache and package archives
 logs/
 *.log

@@ -146,6 +146,18 @@ See [ecosystem boundaries, dependencies, compatibility and verified versions](do
 
 **Pushing a version tag publishes the package to npm.** Steps: [release guide](docs/RELEASE.md). Changes in each version: [CHANGELOG.md](CHANGELOG.md).
 
+## Graph navigation
+
+When Graphify is installed, refresh project navigation after structural code or documentation changes:
+
+```bash
+npm run graphify:update
+npm run graphify:check
+```
+
+Commit `graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md` and `graphify-out/wiki/index.md`.
+Leave cache, HTML, hidden build state and generated community articles out of Git.
+
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

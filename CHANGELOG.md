@@ -4,6 +4,11 @@ All notable changes to DS are recorded here. Format: [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-27
+
+### Added
+- Optional Graphify automation uses package scripts and selectively tracks review artifacts.
+
 ## [1.1.2] - 2026-12-25
 
 ### Fixed
