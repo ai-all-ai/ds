@@ -20,6 +20,12 @@ import { COMPRESSION_CONCURRENCY, FORMATS, isSidecar } from './compress.mjs';
 import { measureOutput } from './report.mjs';
 import { writeManifest } from './manifest.mjs';
 import { writeDeployFiles } from './deploy.mjs';
+import { PurgeCSS } from 'purgecss';
+import browserslist from 'browserslist';
+import {
+  transform as lightningTransform,
+  browserslistToTargets,
+} from 'lightningcss';
 
 async function writeAtomic(file, contents) {
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -90,6 +96,107 @@ async function optimizeHtml(root, config) {
   for (const [file, contents] of pendingWrites)
     await writeAtomic(file, contents);
   return { htmlFiles: htmlFiles.length, changedFiles };
+}
+
+export async function optimizeCssExtensions(root, cssPurge, cssTargets, cache) {
+  const result = {
+    purge: { files: 0, savedBytes: 0 },
+    targets: { files: 0, savedBytes: 0 },
+  };
+  if (!cssPurge?.enabled && !cssTargets?.enabled) return result;
+  const files = await listFiles(root);
+  const cssFiles = files.filter(
+    (file) => path.extname(file).toLowerCase() === '.css',
+  );
+  if (!cssFiles.length) return result;
+
+  let content = [];
+  if (cssPurge?.enabled) {
+    for (const file of files) {
+      const extension = path.extname(file).toLowerCase();
+      if (
+        ![
+          '.html',
+          '.htm',
+          '.js',
+          '.mjs',
+          '.vue',
+          '.astro',
+          '.jsx',
+          '.tsx',
+        ].includes(extension)
+      )
+        continue;
+      content.push({
+        raw: await fs.readFile(file, 'utf8'),
+        extension: extension.slice(1),
+      });
+    }
+  }
+
+  for (const file of cssFiles) {
+    const original = await fs.readFile(file, 'utf8');
+    let code = original;
+    let purgeSaved = 0;
+    if (cssPurge.enabled) {
+      const purgeKey = cache
+        ? cacheKey(
+            'css-purge',
+            JSON.stringify(cssPurge.safelist),
+            original,
+            JSON.stringify(content),
+          )
+        : null;
+      let purged = cache ? await cache.get(purgeKey) : null;
+      if (!purged) {
+        const purgeResults = await new PurgeCSS().purge({
+          content,
+          css: [{ raw: original, file }],
+          safelist: { standard: cssPurge.safelist },
+        });
+        purged = Buffer.from(purgeResults[0]?.css ?? original);
+        if (cache) await cache.set(purgeKey, purged);
+      }
+      code = purged.toString('utf8');
+      purgeSaved = Buffer.byteLength(original) - Buffer.byteLength(code);
+      if (purgeSaved > 0) {
+        result.purge.files += 1;
+        result.purge.savedBytes += purgeSaved;
+      }
+    }
+
+    if (cssTargets.enabled) {
+      const targetKey = cache
+        ? cacheKey('css-targets', JSON.stringify(cssTargets.browsers), code)
+        : null;
+      let targeted = cache ? await cache.get(targetKey) : null;
+      if (!targeted) {
+        const targets = browserslistToTargets(
+          browserslist(cssTargets.browsers),
+        );
+        const transformed = lightningTransform({
+          filename: file,
+          code: Buffer.from(code),
+          targets,
+          minify: true,
+        });
+        targeted = transformed.code;
+        if (cache) await cache.set(targetKey, targeted);
+      }
+      const next = targeted.toString('utf8');
+      const targetSaved = Buffer.byteLength(code) - Buffer.byteLength(next);
+      if (targetSaved > 0) {
+        result.targets.files += 1;
+        result.targets.savedBytes += targetSaved;
+      } else {
+        continue;
+      }
+      code = next;
+    }
+
+    if (code !== original) await writeAtomic(file, code);
+  }
+  return result;
 }
 
 // True for files that are ES modules: .mjs, or .js with a top-level import or export.
@@ -229,6 +336,12 @@ export async function optimizeOutput(outputDir, optimization, context = {}) {
   const cache = cacheStore.stats.enabled ? cacheStore : null;
   const initialFiles = await listFiles(outputDir);
   const assets = await minifyAssets(outputDir, optimization.assets, cache);
+  const cssExtensions = await optimizeCssExtensions(
+    outputDir,
+    optimization.cssPurge,
+    optimization.cssTargets,
+    cache,
+  );
   const { htmlFiles, changedFiles } = await optimizeHtml(
     outputDir,
     optimization,
@@ -261,6 +374,7 @@ export async function optimizeOutput(outputDir, optimization, context = {}) {
     report,
     initialFileCount: initialFiles.length,
     assets,
+    cssExtensions,
     manifestFiles: manifest.files,
     deployFiles,
     cache: cacheStore.stats,

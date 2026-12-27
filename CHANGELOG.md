@@ -2,7 +2,10 @@
 
 All notable changes to DS are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.4] - 2026-12-27
+
+### Added
+- Opt-in `optimization.cssPurge` and `optimization.cssTargets` build extensions, both off by default; PurgeCSS requires an explicit safelist, Lightning CSS requires browser queries and keeps CSS unchanged when lowering grows it.
 
 ## [1.1.3] - 2026-12-27
 

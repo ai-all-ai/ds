@@ -22,6 +22,8 @@ export const DEFAULT_CONFIG = {
     },
     compression: { gzip: true, brotli: true },
     assets: { minifyCss: false, minifyJs: false, shortenModuleNames: false },
+    cssPurge: { enabled: false, safelist: [] },
+    cssTargets: { enabled: false, browsers: [] },
     budgets: { javascriptGzipKb: null, cssGzipKb: null },
     deploy: { profile: null, immutablePaths: ['_astro/', '_nuxt/', 'assets/'] },
     cache: { enabled: false, dir: 'node_modules/.cache/ds' },
@@ -168,6 +170,8 @@ export function validateConfig(input) {
     'deploy',
     'cache',
     'manifest',
+    'cssPurge',
+    'cssTargets',
   ]);
   const budgets = {
     ...DEFAULT_CONFIG.optimization.budgets,
@@ -242,6 +246,31 @@ export function validateConfig(input) {
     if (typeof assets[key] !== 'boolean') {
       throw new Error(`optimization.assets.${key} must be a boolean.`);
     }
+  }
+  const cssPurge = {
+    ...DEFAULT_CONFIG.optimization.cssPurge,
+    ...input.optimization.cssPurge,
+  };
+  assertRecord(cssPurge, 'optimization.cssPurge');
+  assertKeys(cssPurge, 'optimization.cssPurge', ['enabled', 'safelist']);
+  if (typeof cssPurge.enabled !== 'boolean') {
+    throw new Error('optimization.cssPurge.enabled must be a boolean.');
+  }
+  assertStringArray(cssPurge.safelist, 'optimization.cssPurge.safelist');
+  const cssTargets = {
+    ...DEFAULT_CONFIG.optimization.cssTargets,
+    ...input.optimization.cssTargets,
+  };
+  assertRecord(cssTargets, 'optimization.cssTargets');
+  assertKeys(cssTargets, 'optimization.cssTargets', ['enabled', 'browsers']);
+  if (typeof cssTargets.enabled !== 'boolean') {
+    throw new Error('optimization.cssTargets.enabled must be a boolean.');
+  }
+  assertStringArray(cssTargets.browsers, 'optimization.cssTargets.browsers');
+  if (cssTargets.enabled && cssTargets.browsers.length === 0) {
+    throw new Error(
+      'List at least one browser query in optimization.cssTargets.browsers when CSS targets are enabled.',
+    );
   }
   assertRecord(input.optimization.html, 'optimization.html');
   assertKeys(input.optimization.html, 'optimization.html', ['minify']);
@@ -334,6 +363,14 @@ export function validateConfig(input) {
         minifyJs: assets.minifyJs,
         shortenModuleNames: assets.shortenModuleNames,
       },
+      cssPurge: {
+        enabled: cssPurge.enabled,
+        safelist: [...cssPurge.safelist],
+      },
+      cssTargets: {
+        enabled: cssTargets.enabled,
+        browsers: [...cssTargets.browsers],
+      },
       budgets: {
         javascriptGzipKb: budgets.javascriptGzipKb,
         cssGzipKb: budgets.cssGzipKb,
@@ -368,6 +405,8 @@ export function withDefaults(config) {
       html: { ...optimization.html, ...given?.html },
       criticalCss: { ...optimization.criticalCss, ...given?.criticalCss },
       compression: { ...optimization.compression, ...given?.compression },
+      cssPurge: { ...optimization.cssPurge, ...given?.cssPurge },
+      cssTargets: { ...optimization.cssTargets, ...given?.cssTargets },
     },
   };
 }

@@ -57,6 +57,27 @@ test('output planning refuses symlinks even when their target is inside the proj
   );
 });
 
+test('CSS purge and target extensions stay off and validate explicit enablement', async (t) => {
+  const root = await temporaryProject(t);
+  const config = structuredClone(DEFAULT_CONFIG);
+  await writeFile(path.join(root, 'ds.config.json'), JSON.stringify(config));
+  const loaded = await loadConfig(root);
+  assert.equal(loaded.optimization.cssPurge.enabled, false);
+  assert.equal(loaded.optimization.cssTargets.enabled, false);
+
+  config.optimization.cssPurge.enabled = true;
+  config.optimization.cssPurge.safelist = ['dynamic-*'];
+  config.optimization.cssTargets.enabled = true;
+  await writeFile(path.join(root, 'ds.config.json'), JSON.stringify(config));
+  await assert.rejects(loadConfig(root), /browser query/);
+
+  config.optimization.cssTargets.browsers = ['chrome 95'];
+  await writeFile(path.join(root, 'ds.config.json'), JSON.stringify(config));
+  const explicit = await loadConfig(root);
+  assert.equal(explicit.optimization.cssPurge.enabled, true);
+  assert.equal(explicit.optimization.cssTargets.enabled, true);
+});
+
 test('mangle opt-in accepts private class prefixes and rejects unsafe dynamic modes', async (t) => {
   const root = await temporaryProject(t);
   const config = structuredClone(DEFAULT_CONFIG);

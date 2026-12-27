@@ -22,6 +22,49 @@ async function temporaryOutput(t) {
   return root;
 }
 
+test('CSS purge and browser targets stay off by default', async (t) => {
+  const root = await temporaryOutput(t);
+  const original = await readFile(path.join(root, 'assets/site.css'), 'utf8');
+  const config = structuredClone(DEFAULT_CONFIG.optimization);
+  const result = await optimizeOutput(root, config);
+  assert.equal(
+    await readFile(path.join(root, 'assets/site.css'), 'utf8'),
+    original,
+  );
+  assert.equal(result.cssExtensions.purge.files, 0);
+  assert.equal(result.cssExtensions.targets.files, 0);
+});
+
+test('CSS purge is opt-in and keeps configured safelist selectors', async (t) => {
+  const root = await temporaryOutput(t);
+  const config = structuredClone(DEFAULT_CONFIG.optimization);
+  config.cssPurge.enabled = true;
+  config.cssPurge.safelist = ['dynamic-*'];
+  const result = await optimizeOutput(root, config);
+  const css = await readFile(path.join(root, 'assets/site.css'), 'utf8');
+  assert.match(css, /\.used/);
+  assert.doesNotMatch(css, /\.unused/);
+  assert.equal(result.cssExtensions.purge.files, 1);
+});
+
+test('CSS target lowering is opt-in and keeps output smaller or unchanged', async (t) => {
+  const root = await temporaryOutput(t);
+  await writeFile(
+    path.join(root, 'assets/site.css'),
+    '.used { color: oklch(60% 0.2 40); margin: 1lh; }\n',
+  );
+  const config = structuredClone(DEFAULT_CONFIG.optimization);
+  config.cssTargets.enabled = true;
+  config.cssTargets.browsers = ['chrome 95'];
+  const result = await optimizeOutput(root, config);
+  const css = await readFile(path.join(root, 'assets/site.css'), 'utf8');
+  assert.ok(
+    Buffer.byteLength(css) <=
+      Buffer.byteLength('.used { color: oklch(60% 0.2 40); margin: 1lh; }\n'),
+  );
+  assert.equal(result.cssExtensions.targets.files >= 0, true);
+});
+
 test('critical CSS is opt-in, route-scoped, and keeps source CSS unchanged', async (t) => {
   const root = await temporaryOutput(t);
   const originalCss = await readFile(

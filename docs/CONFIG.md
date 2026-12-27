@@ -20,7 +20,9 @@ This page lists every key of `ds.config.json`. It is for anyone who changes the 
       "allowRules": [],
       "preload": "body"
     },
-    "compression": { "gzip": true, "brotli": true }
+    "compression": { "gzip": true, "brotli": true },
+    "cssPurge": { "enabled": false, "safelist": [] },
+    "cssTargets": { "enabled": false, "browsers": [] }
   },
   "mangle": {
     "mode": "safe",
@@ -45,6 +47,10 @@ This page lists every key of `ds.config.json`. It is for anyone who changes the 
 | `optimization.assets.minifyCss`       | boolean                              | `false`                      | Minify standalone `.css` files with esbuild (whitespace and syntax only). A file changes only if the result is smaller. Files that reference a source map are skipped. |
 | `optimization.assets.minifyJs`        | boolean                              | `false`                      | Minify standalone `.js` and `.mjs` files with esbuild (whitespace and syntax only). Identifiers and globals are not renamed. Same rules as `minifyCss`. |
 | `optimization.assets.shortenModuleNames` | boolean | `false` | Rename local names to 1 to 2 characters (esbuild `minifyIdentifiers`) in ES module files: `.mjs`, and `.js` files that start a line with `import` or `export`. Exported names, imports and `window.*` properties keep their names. Classic scripts are never renamed, because their top-level names are global. Needs `minifyJs` to be on. |
+| `optimization.cssPurge.enabled` | boolean | `false` | Opt-in removal of unused CSS selectors with PurgeCSS. Off by default. |
+| `optimization.cssPurge.safelist` | string array | `[]` | Exact selectors or patterns that PurgeCSS must keep. Use it for dynamic classes, transitions and third-party components. |
+| `optimization.cssTargets.enabled` | boolean | `false` | Opt-in CSS lowering with Lightning CSS for declared browsers. Off by default. |
+| `optimization.cssTargets.browsers` | string array | `[]` | Browserslist queries such as `["chrome 95", "safari 15"]`. Required when the extension is enabled. |
 | `optimization.budgets.javascriptGzipKb` | positive number or `null`           | `null`                       | Fail the build when the total gzip size of all `.js`, `.mjs` and `.cjs` files in the output exceeds this value, in KiB. `null` turns the check off. The static modes keep the previous output; the command-driven modes (`custom`, `vue-spa`, `nuxt-build`) work in place. |
 | `optimization.budgets.cssGzipKb`      | positive number or `null`            | `null`                       | Same check for all `.css` files. |
 | `optimization.deploy.profile` | `null`, `netlify`, `cloudflare-pages`, `github-pages`, `vercel`, `nginx` or `apache` | `null` | Write the hosting files for that provider into the output folder (see [DELIVERY.md](DELIVERY.md)). DS never deploys. |
