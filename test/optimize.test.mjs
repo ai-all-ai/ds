@@ -47,6 +47,23 @@ test('CSS purge is opt-in and keeps configured safelist selectors', async (t) =>
   assert.equal(result.cssExtensions.purge.files, 1);
 });
 
+test('CSS purge is preserved when CSS target lowering does not shrink it further', async (t) => {
+  const root = await temporaryOutput(t);
+  await writeFile(
+    path.join(root, 'assets/site.css'),
+    '.used{color:red}\n.unused{color:blue}\n',
+  );
+  const config = structuredClone(DEFAULT_CONFIG.optimization);
+  config.cssPurge.enabled = true;
+  config.cssTargets.enabled = true;
+  config.cssTargets.browsers = ['chrome 130'];
+  const result = await optimizeOutput(root, config);
+  const css = await readFile(path.join(root, 'assets/site.css'), 'utf8');
+  assert.match(css, /\.used/);
+  assert.doesNotMatch(css, /\.unused/);
+  assert.equal(result.cssExtensions.purge.files, 1);
+});
+
 test('CSS target lowering is opt-in and keeps output smaller or unchanged', async (t) => {
   const root = await temporaryOutput(t);
   await writeFile(

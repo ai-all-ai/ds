@@ -1,6 +1,6 @@
 {
   "name": "@ai.all/ds",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Static-site build and delivery optimization engine for AI.ALL",
   "keywords": [
     "ai.all",
@@ -52,7 +52,7 @@
   "dependencies": {
     "acorn": "^8.19.2",
     "beasties": "^0.5.7",
-    "browserslist": "^4.28.1",
+    "browserslist": "^4.28.7",
     "cross-spawn": "^7.0.6",
     "esbuild": "^0.28.2",
     "html-minifier-terser": "^7.2.0",
@@ -76,8 +76,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "format": "npx --yes prettier@3.10.1 --write \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
-    "format:check": "npx --yes prettier@3.10.1 --check \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
+    "format": "npx --yes prettier@3.10.3 --write \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
+    "format:check": "npx --yes prettier@3.10.3 --check \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
     "prepublishOnly": "npm run format:check && npm test",
     "verify": "npm run format:check && npm test && npm pack --dry-run",
     "graphify:update": "graphify update .",

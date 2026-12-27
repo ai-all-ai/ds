@@ -111,6 +111,7 @@ export async function optimizeCssExtensions(root, cssPurge, cssTargets, cache) {
   if (!cssFiles.length) return result;
 
   let content = [];
+  let contentHash = '';
   if (cssPurge?.enabled) {
     for (const file of files) {
       const extension = path.extname(file).toLowerCase();
@@ -132,6 +133,9 @@ export async function optimizeCssExtensions(root, cssPurge, cssTargets, cache) {
         extension: extension.slice(1),
       });
     }
+    contentHash = cache
+      ? cacheKey('purge-content', JSON.stringify(content))
+      : '';
   }
 
   for (const file of cssFiles) {
@@ -144,7 +148,7 @@ export async function optimizeCssExtensions(root, cssPurge, cssTargets, cache) {
             'css-purge',
             JSON.stringify(cssPurge.safelist),
             original,
-            JSON.stringify(content),
+            contentHash,
           )
         : null;
       let purged = cache ? await cache.get(purgeKey) : null;
@@ -188,10 +192,8 @@ export async function optimizeCssExtensions(root, cssPurge, cssTargets, cache) {
       if (targetSaved > 0) {
         result.targets.files += 1;
         result.targets.savedBytes += targetSaved;
-      } else {
-        continue;
+        code = next;
       }
-      code = next;
     }
 
     if (code !== original) await writeAtomic(file, code);

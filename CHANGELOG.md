@@ -2,6 +2,14 @@
 
 All notable changes to DS are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.5] - 2026-12-27
+
+### Fixed
+- When both `optimization.cssPurge` and `optimization.cssTargets` are enabled, purged CSS is now written even if target lowering does not shrink it further.
+- Computed PurgeCSS content cache hash once per run instead of re-serializing all content for each CSS file.
+- Added regression test for combined `cssPurge` + `cssTargets` optimization.
+- Updated `browserslist` minimum to `^4.28.7` to resolve the high-severity `GHSA-c83g-rgw3-j3cx` / `GHSA-73wf-gq98-2v4g` advisories.
+
 ## [1.1.4] - 2026-12-27
 
 ### Added
