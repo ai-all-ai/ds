@@ -136,7 +136,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           for attempt in {1..30}; do
             if npm view "$package@$version" readme --json 2>/dev/null |
-              node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.exit(s.trim().length > 100 ? 0 : 1)'; then
+              node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.exit(s.trim().length > 100 ? 0 : 1))'; then
               echo "$package@$version has README metadata on npm"
               exit 0
             fi
