@@ -148,15 +148,7 @@ See [ecosystem boundaries, dependencies, compatibility and verified versions](do
 
 ## Graph navigation
 
-When Graphify is installed, refresh project navigation after structural code or documentation changes:
-
-```bash
-npm run graphify:update
-npm run graphify:check
-```
-
-Commit `graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md` and `graphify-out/wiki/index.md`.
-Leave cache, HTML, hidden build state and generated community articles out of Git.
+When Graphify is installed, see the shared [AI.ALL Graphify guide](https://github.com/ai-all-ai/aiall/blob/main/docs/GRAPHIFY.md) for update, check and tracked artifact rules.
 
 ## Contributing and security
 

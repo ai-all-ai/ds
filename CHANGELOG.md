@@ -2,6 +2,12 @@
 
 All notable changes to DS are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.6] - 2026-12-30
+
+### Changed
+- `README.md` links to the shared AI.ALL Graphify guide instead of repeating Graphify commands and tracked artifact rules.
+- Added `CSS-PURGE-01` and `CSS-TARGETS-01` to the technology catalog table in `docs/INTEGRATION.md`.
+
 ## [1.1.5] - 2026-12-27
 
 ### Fixed

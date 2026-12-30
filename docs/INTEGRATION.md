@@ -28,6 +28,8 @@ DS7 owns the rules; DS builds and optimises the output and measures it against t
 | `BUILD-CACHE-01` | `optimization.cache` | off |
 | `DELIVERY-HOSTING-01` | `optimization.deploy.profile` | off |
 | `DEV-PREVIEW-01` | `ds preview` | command |
+| `CSS-PURGE-01` | `optimization.cssPurge` | off |
+| `CSS-TARGETS-01` | `optimization.cssTargets` | off |
 
 DS has no image processing and no quality checks (SEO, accessibility, Lighthouse). Quality checks and the image commands belong to DS7, the Media Engine to UI. To choose options, start with the [beginner guide](GUIDE.md).
 
